@@ -8,6 +8,17 @@ use winit::dpi::PhysicalSize;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowLevel};
 
+#[cfg(not(target_os = "windows"))]
+mod buffered;
+#[cfg(not(target_os = "windows"))]
+pub use buffered::Presenter;
+
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+mod layered;
+#[cfg(target_os = "windows")]
+pub use layered::Presenter;
+
 /// Creates the event loop.
 ///
 /// On Linux the X11 backend (XWayland on Wayland sessions) is always used,
@@ -32,7 +43,7 @@ pub fn create_window(event_loop: &ActiveEventLoop) -> Window {
         .with_inner_size(PhysicalSize::new(SPRITE_SIZE, SPRITE_SIZE))
         .with_resizable(false)
         .with_decorations(false)
-        .with_transparent(true)
+        .with_transparent(!cfg!(target_os = "windows"))
         .with_window_level(WindowLevel::AlwaysOnTop);
 
     event_loop
@@ -40,15 +51,40 @@ pub fn create_window(event_loop: &ActiveEventLoop) -> Window {
         .expect("failed to create the window")
 }
 
-/// Returns the area of the monitor showing `window`, or of the primary
-/// monitor, or a fallback if no monitor can be detected.
-pub fn screen_area(window: &Window, event_loop: &ActiveEventLoop) -> Rect {
-    let monitor = window
-        .current_monitor()
-        .or_else(|| event_loop.primary_monitor());
+#[cfg(target_os = "linux")]
+mod x11;
+#[cfg(target_os = "linux")]
+pub use x11::Monitor;
 
-    match monitor {
-        Some(monitor) => {
+// These platforms can query current bounds directly without a connection.
+#[cfg(not(target_os = "linux"))]
+pub struct Monitor;
+
+#[cfg(not(target_os = "linux"))]
+impl Monitor {
+    pub fn new(_window: &Window) -> Self {
+        Self
+    }
+
+    pub fn area(&self, window: &Window) -> Option<Rect> {
+        #[cfg(target_os = "windows")]
+        {
+            layered::screen_area(window)
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            winit_screen_area(window)
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn winit_screen_area(window: &Window) -> Option<Rect> {
+    window
+        .current_monitor()
+        .or_else(|| window.primary_monitor())
+        .map(|monitor| {
             let position = monitor.position();
             let size = monitor.size();
             Rect::new(
@@ -57,7 +93,9 @@ pub fn screen_area(window: &Window, event_loop: &ActiveEventLoop) -> Rect {
                 size.width as f32,
                 size.height as f32,
             )
-        }
-        None => Rect::new(0.0, 0.0, FALLBACK_SCREEN.0, FALLBACK_SCREEN.1),
-    }
+        })
+}
+
+pub fn fallback_area() -> Rect {
+    Rect::new(0.0, 0.0, FALLBACK_SCREEN.0, FALLBACK_SCREEN.1)
 }

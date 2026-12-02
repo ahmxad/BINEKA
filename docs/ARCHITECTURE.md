@@ -43,7 +43,16 @@
   direction changes.
 - Sprites are decoded once at startup into premultiplied `0xAARRGGBB` buffers.
   Four 64x64 frames take about 64 KB.
-- Rendering is done on the CPU with softbuffer. No GPU context, no webview.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d68037508510568f73780be49f77dee6a7e816d851e6bb1948d578c7f94ad596 -->
+
+- Each tick checks for updated monitor bounds before moving the window. If no
+  monitor bounds are available, the app retains its last rectangle.
+- Rendering is done on the CPU with a Win32 layered window on Windows and
+  softbuffer on Linux and macOS. No GPU context, no webview.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Platform notes
 
@@ -60,9 +69,15 @@ Longer term, a native Wayland backend would need a different approach
 
 ### Windows and macOS
 
-Compiled in CI. Per-pixel transparency through softbuffer has not been
-verified there yet. If it does not work, a small platform specific fix goes
-into `platform.rs`.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:35ab76dc89e4600e5cb00af5a8f3db1e0453c736a8f2bc6df30d6428b69c91cd -->
+
+Windows presents the premultiplied frame directly from a 32-bit BGRA bitmap
+through `UpdateLayeredWindow` with per-pixel alpha. macOS uses softbuffer;
+its per-pixel transparency has not been verified.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Testing strategy
 

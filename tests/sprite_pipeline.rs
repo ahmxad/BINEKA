@@ -7,12 +7,13 @@ use desktop_cat::render::draw_frame;
 const SIDE: usize = SPRITE_SIZE as usize;
 
 #[test]
-fn every_frame_is_visible() {
+fn every_frame_has_opaque_pixels_and_a_transparent_background() {
     for (index, frame) in assets::walk_frames().iter().enumerate() {
         assert!(
             frame.iter().any(|pixel| pixel >> 24 == 0xFF),
             "frame {index} has no opaque pixel"
         );
+        assert!(frame.contains(&0), "frame {index} has no transparent pixel");
     }
 }
 

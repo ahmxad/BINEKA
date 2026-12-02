@@ -1,6 +1,6 @@
 //! Entry point of the desktop cat application.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 mod app;
 mod platform;
