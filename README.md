@@ -1,8 +1,7 @@
-# desktop-cat
+# BINEKA
 
 A tiny 2D cat that roams across your desktop. Written in Rust with a strict
-memory budget: **the process must stay well below 100 MB of RAM** (currently
-about 7 MB).
+memory budget.
 
 ## Status
 
@@ -50,7 +49,7 @@ cargo clippy --all-targets -- -D warnings
 
 ## Measuring memory
 
-While the cat is running, in another terminal:
+While the cat is running, in another terminal (Linux):
 
 ```sh
 ps -o rss=,cmd= -C desktop-cat
