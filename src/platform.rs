@@ -1,0 +1,63 @@
+//! Operating-system specific window handling.
+//!
+//! Anything that differs between Linux, Windows and macOS belongs here.
+
+use desktop_cat::config::{FALLBACK_SCREEN, SPRITE_SIZE};
+use desktop_cat::sim::Rect;
+use winit::dpi::PhysicalSize;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::window::{Window, WindowAttributes, WindowLevel};
+
+/// Creates the event loop.
+///
+/// On Linux the X11 backend (XWayland on Wayland sessions) is always used,
+/// because a native Wayland client cannot position its own window.
+/// Windows and macOS use the default backend.
+pub fn create_event_loop() -> EventLoop<()> {
+    let mut builder = EventLoop::builder();
+
+    #[cfg(target_os = "linux")]
+    {
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        builder.with_x11();
+    }
+
+    builder.build().expect("failed to create the event loop")
+}
+
+/// Creates the small, transparent, borderless, always-on-top cat window.
+pub fn create_window(event_loop: &ActiveEventLoop) -> Window {
+    let attributes = WindowAttributes::default()
+        .with_title("desktop-cat")
+        .with_inner_size(PhysicalSize::new(SPRITE_SIZE, SPRITE_SIZE))
+        .with_resizable(false)
+        .with_decorations(false)
+        .with_transparent(true)
+        .with_window_level(WindowLevel::AlwaysOnTop);
+
+    event_loop
+        .create_window(attributes)
+        .expect("failed to create the window")
+}
+
+/// Returns the area of the monitor showing `window`, or of the primary
+/// monitor, or a fallback if no monitor can be detected.
+pub fn screen_area(window: &Window, event_loop: &ActiveEventLoop) -> Rect {
+    let monitor = window
+        .current_monitor()
+        .or_else(|| event_loop.primary_monitor());
+
+    match monitor {
+        Some(monitor) => {
+            let position = monitor.position();
+            let size = monitor.size();
+            Rect::new(
+                position.x as f32,
+                position.y as f32,
+                size.width as f32,
+                size.height as f32,
+            )
+        }
+        None => Rect::new(0.0, 0.0, FALLBACK_SCREEN.0, FALLBACK_SCREEN.1),
+    }
+}

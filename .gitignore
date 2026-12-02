@@ -1,0 +1,17 @@
+# Rust build output
+/target
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs and local scratch files
+*.log
+*.orig

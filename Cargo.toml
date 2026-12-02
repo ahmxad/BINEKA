@@ -1,0 +1,34 @@
+[package]
+name = "desktop-cat"
+version = "0.1.0"
+edition = "2021"
+description = "A tiny, memory-frugal desktop pet cat that roams across the screen."
+publish = false
+
+[lib]
+name = "desktop_cat"
+path = "src/lib.rs"
+
+[[bin]]
+name = "desktop-cat"
+path = "src/main.rs"
+
+[dependencies]
+winit = "0.30"
+softbuffer = "0.4"
+png = "0.17"
+
+[dev-dependencies]
+proptest = "1"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "engine"
+harness = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
