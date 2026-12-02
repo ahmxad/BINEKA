@@ -1,0 +1,25 @@
+//! Tunable constants. Magic numbers live here, nowhere else.
+
+use std::time::Duration;
+
+/// Side length of the (square) cat window and of every sprite frame, in pixels.
+pub const SPRITE_SIZE: u32 = 64;
+
+/// Walking speed in pixels per second.
+pub const WALK_SPEED: f32 = 60.0;
+
+/// Distance in pixels between the cat's feet and the bottom of the screen.
+///
+/// Leaves room for a taskbar or panel.
+pub const FLOOR_MARGIN: f32 = 48.0;
+
+/// Interval between simulation ticks (about 12 frames per second).
+///
+/// A low tick rate keeps CPU usage close to zero.
+pub const TICK: Duration = Duration::from_millis(80);
+
+/// How long one frame of the walk animation stays on screen.
+pub const WALK_FRAME: Duration = Duration::from_millis(160);
+
+/// Screen size `(width, height)` assumed when no monitor can be detected.
+pub const FALLBACK_SCREEN: (f32, f32) = (1280.0, 720.0);
