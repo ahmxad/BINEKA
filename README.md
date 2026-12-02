@@ -92,4 +92,4 @@ replace `assets/cat_walk.png` with real artwork to change the look.
 
 ## License
 
-To be decided.
+Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.

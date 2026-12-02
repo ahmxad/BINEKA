@@ -3,6 +3,7 @@ name = "desktop-cat"
 version = "0.1.0"
 edition = "2021"
 description = "A tiny, memory-frugal desktop pet cat that roams across the screen."
+license = "MIT OR Apache-2.0"
 publish = false
 
 [lib]
