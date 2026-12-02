@@ -1,4 +1,4 @@
-use desktop_cat::{config::SPRITE_SIZE, sim::Rect};
+use bineka::{config::SPRITE_SIZE, sim::Rect};
 use winit::raw_window_handle::{
     HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle,
 };

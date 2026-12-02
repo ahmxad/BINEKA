@@ -6,9 +6,9 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use desktop_cat::assets::{self, Frame};
-use desktop_cat::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
-use desktop_cat::sim::{Animation, Cat, Rect};
+use bineka::assets::{self, Frame};
+use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
+use bineka::sim::{Animation, Cat, Rect};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalPosition;
 use winit::event::WindowEvent;

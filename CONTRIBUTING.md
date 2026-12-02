@@ -26,7 +26,7 @@ CI runs the same checks on Linux, Windows and macOS.
 <!-- coderabbit-ai-generated-section:v1:c213fd4226b3ac97e644f6dde43a93cc2b2172250b8820ba6537b6788b2a9954 -->
 
 - Watch memory before and after changes that add dependencies or allocate buffers.
-  - Linux only: `ps -o rss=,cmd= -C desktop-cat`
+  - Linux only: `ps -o rss=,cmd= -C bineka`
   - macOS: `ps -o rss=,comm= -p <PID>` (replace `<PID>` with the running cat's process ID).
 
 <!-- /coderabbit-ai-generated:v1 -->

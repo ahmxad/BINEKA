@@ -10,7 +10,7 @@
 ## Overview
 
 ```
- library crate (desktop_cat)                    binary crate (desktop-cat)
+ library crate (bineka)                    binary crate (bineka)
 ┌────────────────────────────────────┐        ┌──────────────────────────┐
 │ sim     pure simulation            │        │ main      entry point    │
 │         (Cat, Animation, Rect)     │◄───────│ app       event wiring   │

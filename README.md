@@ -52,7 +52,7 @@ cargo clippy --all-targets -- -D warnings
 While the cat is running, in another terminal (Linux):
 
 ```sh
-ps -o rss=,cmd= -C desktop-cat
+ps -o rss=,cmd= -C bineka
 ```
 
 The first number is the resident memory in kilobytes.

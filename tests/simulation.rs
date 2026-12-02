@@ -3,9 +3,9 @@
 
 use std::collections::HashSet;
 
-use desktop_cat::assets;
-use desktop_cat::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
-use desktop_cat::sim::{Animation, Cat, Rect};
+use bineka::assets;
+use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
+use bineka::sim::{Animation, Cat, Rect};
 
 const SCREEN: Rect = Rect {
     x: 0.0,

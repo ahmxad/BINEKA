@@ -1,4 +1,4 @@
-//! # desktop-cat
+//! # bineka
 //!
 //! The platform-independent engine of a tiny desktop pet cat.
 //!
@@ -9,7 +9,7 @@
 //! - [`render`]: copies sprite frames into a pixel buffer.
 //! - [`config`]: every tunable constant in one place.
 //!
-//! The windowing code (winit and softbuffer) lives in the `desktop-cat`
+//! The windowing code (winit and softbuffer) lives in the `bineka`
 //! binary, so everything in this library can be tested without a display.
 
 #![forbid(unsafe_code)]

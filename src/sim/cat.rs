@@ -8,7 +8,7 @@ use super::geometry::Rect;
 /// # Examples
 ///
 /// ```
-/// use desktop_cat::sim::{Cat, Rect};
+/// use bineka::sim::{Cat, Rect};
 ///
 /// let screen = Rect::new(0.0, 0.0, 200.0, 100.0);
 /// let mut cat = Cat::new(20.0, 10.0); // 20 px sprite, 10 px per second

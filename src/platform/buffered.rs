@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 use std::rc::Rc;
 
-use desktop_cat::{assets::Frame, config::SPRITE_SIZE, render};
+use bineka::{assets::Frame, config::SPRITE_SIZE, render};
 use softbuffer::{Context, Surface};
 use winit::window::Window;
 

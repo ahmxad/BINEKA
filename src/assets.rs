@@ -23,7 +23,7 @@ pub type Frame = Vec<u32>;
 /// # Examples
 ///
 /// ```
-/// use desktop_cat::{assets, config::SPRITE_SIZE};
+/// use bineka::{assets, config::SPRITE_SIZE};
 ///
 /// let frames = assets::walk_frames();
 /// let side = SPRITE_SIZE as usize;

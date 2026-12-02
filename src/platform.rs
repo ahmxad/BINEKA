@@ -2,8 +2,8 @@
 //!
 //! Anything that differs between Linux, Windows and macOS belongs here.
 
-use desktop_cat::config::{FALLBACK_SCREEN, SPRITE_SIZE};
-use desktop_cat::sim::Rect;
+use bineka::config::{FALLBACK_SCREEN, SPRITE_SIZE};
+use bineka::sim::Rect;
 use winit::dpi::PhysicalSize;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowLevel};
@@ -39,7 +39,7 @@ pub fn create_event_loop() -> EventLoop<()> {
 /// Creates the small, transparent, borderless, always-on-top cat window.
 pub fn create_window(event_loop: &ActiveEventLoop) -> Window {
     let attributes = WindowAttributes::default()
-        .with_title("desktop-cat")
+        .with_title("bineka")
         .with_inner_size(PhysicalSize::new(SPRITE_SIZE, SPRITE_SIZE))
         .with_resizable(false)
         .with_decorations(false)

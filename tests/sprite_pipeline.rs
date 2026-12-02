@@ -1,8 +1,8 @@
 //! Integration tests: embedded assets flowing through the renderer.
 
-use desktop_cat::assets;
-use desktop_cat::config::SPRITE_SIZE;
-use desktop_cat::render::draw_frame;
+use bineka::assets;
+use bineka::config::SPRITE_SIZE;
+use bineka::render::draw_frame;
 
 const SIDE: usize = SPRITE_SIZE as usize;
 

@@ -12,7 +12,7 @@
 /// # Examples
 ///
 /// ```
-/// use desktop_cat::render::draw_frame;
+/// use bineka::render::draw_frame;
 ///
 /// let frame = [1u32, 2, 3, 4]; // a 2x2 sprite, row by row
 /// let mut out = [0u32; 4];

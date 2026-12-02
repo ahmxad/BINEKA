@@ -8,7 +8,7 @@ use std::time::Duration;
 ///
 /// ```
 /// use std::time::Duration;
-/// use desktop_cat::sim::Animation;
+/// use bineka::sim::Animation;
 ///
 /// let mut walk = Animation::new(4, Duration::from_millis(100));
 /// assert_eq!(walk.current_frame(), 0);
@@ -38,7 +38,7 @@ impl Animation {
     ///
     /// ```should_panic
     /// use std::time::Duration;
-    /// use desktop_cat::sim::Animation;
+    /// use bineka::sim::Animation;
     ///
     /// let _ = Animation::new(0, Duration::from_millis(100));
     /// ```

@@ -6,11 +6,11 @@
 use std::hint::black_box;
 use std::time::Duration;
 
+use bineka::assets;
+use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
+use bineka::render::draw_frame;
+use bineka::sim::{Animation, Cat, Rect};
 use criterion::{criterion_group, criterion_main, Criterion};
-use desktop_cat::assets;
-use desktop_cat::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
-use desktop_cat::render::draw_frame;
-use desktop_cat::sim::{Animation, Cat, Rect};
 
 const SIDE: usize = SPRITE_SIZE as usize;
 

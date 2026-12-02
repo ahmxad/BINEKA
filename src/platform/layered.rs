@@ -3,7 +3,7 @@ use std::ptr::{null, null_mut, NonNull};
 use std::rc::Rc;
 use std::{io, slice};
 
-use desktop_cat::{assets::Frame, config::SPRITE_SIZE, render, sim::Rect};
+use bineka::{assets::Frame, config::SPRITE_SIZE, render, sim::Rect};
 use windows_sys::Win32::Foundation::{HWND, POINT, SIZE};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetMonitorInfoW,

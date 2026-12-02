@@ -115,6 +115,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "bineka"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "png",
+ "proptest",
+ "softbuffer",
+ "windows-sys 0.61.2",
+ "winit",
+ "x11rb",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -472,19 +485,6 @@ name = "cursor-icon"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
-
-[[package]]
-name = "desktop-cat"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "png",
- "proptest",
- "softbuffer",
- "windows-sys 0.61.2",
- "winit",
- "x11rb",
-]
 
 [[package]]
 name = "dispatch"

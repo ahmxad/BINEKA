@@ -3,7 +3,7 @@
 /// # Examples
 ///
 /// ```
-/// use desktop_cat::sim::Rect;
+/// use bineka::sim::Rect;
 ///
 /// let screen = Rect::new(0.0, 0.0, 1366.0, 768.0);
 /// assert_eq!(screen.right(), 1366.0);
