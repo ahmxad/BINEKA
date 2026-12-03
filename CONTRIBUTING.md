@@ -22,10 +22,10 @@ CI runs the same checks on Linux, Windows and macOS.
 - Public items need doc comments; add a doc example when it clarifies usage.
 - Check performance-sensitive changes with `cargo bench` and mention the
   result in the pull request.
-- Watch memory: measure with `ps -o rss=,comm= -p "$(pgrep -x bineka)"` before and after
+- Because this project focuses on minimum ram usage, watch memory usage in linux measure with `ps -o rss=,comm= -p "$(pgrep -x bineka)"` before and after.
   changes that add dependencies or allocate buffers.
 
 ## Commit messages
 
-Short imperative subject line, for example `Add sleep state to the cat`.
-Explain *why* in the body when it is not obvious.
+Make sure the commit messages are short and to the point.
+Try explaining the commit content to help others.
