@@ -6,6 +6,9 @@
 
 use std::time::Duration;
 
+use crate::config::{IDLE_FRAME, SIT_FRAME, SLEEP_FRAME};
+use crate::sim::{Activity, Personality};
+
 /// Walking speed (pixels per second) below which a cat counts as slow.
 const SLOW_BELOW: f32 = 45.0;
 /// Walking speed (pixels per second) from which a cat counts as fast.
@@ -90,6 +93,8 @@ pub struct CatProfile {
     /// How long one frame of the walk animation is shown. Fast cats animate
     /// faster.
     pub walk_frame: Duration,
+    /// What the cat likes to do: how often it walks, sits or sleeps.
+    pub personality: Personality,
     /// How the cat reacts to a click.
     pub reaction: Reaction,
 }
@@ -98,6 +103,25 @@ impl CatProfile {
     /// The speed category of this cat.
     pub fn speed_class(&self) -> SpeedClass {
         SpeedClass::from_speed(self.speed)
+    }
+
+    /// How long one frame of the animation for `activity` stays on screen.
+    ///
+    /// ```
+    /// use bineka::cats;
+    /// use bineka::sim::Activity;
+    ///
+    /// let mango = cats::find("mango").unwrap();
+    /// assert_eq!(mango.frame_duration(Activity::Walk), mango.walk_frame);
+    /// assert!(mango.frame_duration(Activity::Sleep) > mango.frame_duration(Activity::Walk));
+    /// ```
+    pub fn frame_duration(&self, activity: Activity) -> Duration {
+        match activity {
+            Activity::Walk => self.walk_frame,
+            Activity::Idle => IDLE_FRAME,
+            Activity::Sit => SIT_FRAME,
+            Activity::Sleep => SLEEP_FRAME,
+        }
     }
 }
 
@@ -110,6 +134,12 @@ pub static CATALOG: [CatProfile; 3] = [
         description: &["Never sits still and always", "has somewhere to be."],
         speed: 110.0,
         walk_frame: Duration::from_millis(110),
+        personality: Personality {
+            walk: 10,
+            idle: 3,
+            sit: 2,
+            sleep: 1,
+        },
         reaction: Reaction::Hop,
     },
     CatProfile {
@@ -119,6 +149,12 @@ pub static CATALOG: [CatProfile; 3] = [
         description: &["Takes life slowly and hates", "being startled."],
         speed: 30.0,
         walk_frame: Duration::from_millis(240),
+        personality: Personality {
+            walk: 2,
+            idle: 2,
+            sit: 5,
+            sleep: 8,
+        },
         reaction: Reaction::Puff,
     },
     CatProfile {
@@ -128,6 +164,12 @@ pub static CATALOG: [CatProfile; 3] = [
         description: &["A quiet companion who", "loves attention."],
         speed: 65.0,
         walk_frame: Duration::from_millis(160),
+        personality: Personality {
+            walk: 5,
+            idle: 3,
+            sit: 4,
+            sleep: 3,
+        },
         reaction: Reaction::Purr,
     },
 ];
@@ -195,6 +237,38 @@ mod tests {
 
         // Faster cats animate their legs faster.
         assert!(mango.walk_frame < snow.walk_frame && snow.walk_frame < shadow.walk_frame);
+    }
+
+    #[test]
+    fn the_personalities_match_the_descriptions() {
+        use crate::sim::Tendency;
+
+        let mango = find("mango").unwrap().personality;
+        let shadow = find("shadow").unwrap().personality;
+        let snow = find("snow").unwrap().personality;
+
+        assert_eq!(mango.tendency(Activity::Walk), Tendency::Often);
+        assert_eq!(mango.tendency(Activity::Sleep), Tendency::Rarely);
+        assert_eq!(shadow.tendency(Activity::Sleep), Tendency::Often);
+        assert_eq!(shadow.tendency(Activity::Walk), Tendency::Rarely);
+        assert_eq!(snow.tendency(Activity::Walk), Tendency::Sometimes);
+        assert_eq!(snow.tendency(Activity::Sleep), Tendency::Sometimes);
+    }
+
+    #[test]
+    fn every_cat_likes_at_least_one_activity() {
+        for cat in &CATALOG {
+            assert!(Activity::ALL.iter().any(|a| cat.personality.weight(*a) > 0));
+        }
+    }
+
+    #[test]
+    fn every_activity_has_a_positive_frame_duration() {
+        for cat in &CATALOG {
+            for activity in Activity::ALL {
+                assert!(!cat.frame_duration(activity).is_zero());
+            }
+        }
     }
 
     #[test]

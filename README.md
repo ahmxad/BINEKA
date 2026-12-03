@@ -10,20 +10,26 @@ open).
 1. Start the program. A window titled **Select your pet cat** opens.
 2. Click a cat to meet it: its card opens with a description, its speed and how
    it reacts to clicks. Every cat reacts in its own way.
-3. Press **Choose** and the cat starts walking along the bottom of your screen.
-   The selection window hides itself, so it does not stay in your taskbar.
-4. **Left click** the cat to make it react. **Right click** it to open the
-   selection window again and pick another cat.
+3. Press **Choose** and the cat starts living on the bottom of your screen:
+   it walks, stands around, sits down and takes naps, as often as its
+   personality says. The selection window hides itself, so it does not stay in
+   your taskbar.
+4. **Left click** the cat to make it react (a sleeping cat wakes up first).
+   **Right click** it to open the selection window again and pick another cat.
 
 The **Hide** button hides the selection window while the cat keeps running,
 **Quit** ends the program. Closing the window with the window button hides it
 too (or ends the program if no cat is running yet).
 
-| Cat | Speed | Character | Reacts to a click by |
-|-----|-------|-----------|----------------------|
-| Mango | Fast | Playful, never sits still | hopping with joy |
-| Shadow | Slow | Calm and lazy | puffing up, annoyed |
-| Snow | Medium | Gentle and affectionate | purring with hearts |
+| Cat | Speed | Character | Walks | Naps | Reacts to a click by |
+|-----|-------|-----------|-------|------|----------------------|
+| Mango | Fast | Playful, never sits still | Often | Rarely | hopping with joy |
+| Shadow | Slow | Calm and lazy | Rarely | Often | puffing up, annoyed |
+| Snow | Medium | Gentle and affectionate | Sometimes | Sometimes | purring with hearts |
+
+A cat switches between four activities: walking, standing (idle), sitting and
+sleeping. It never repeats the same one, it falls asleep only after sitting
+down, and it wakes up into sitting or standing, never straight into a walk.
 
 ## Status
 
@@ -102,7 +108,7 @@ Manager.
 
 ```
 src/lib.rs            library crate (engine, testable without a display)
-src/sim/              pure simulation: movement, animation timing
+src/sim/              pure simulation: body, behavior, personality, timing
 src/cats.rs           the built-in cats and their personalities (plain data)
 src/assets.rs         decodes embedded sprite sheets
 src/render.rs         copies sprite frames into a pixel buffer
@@ -122,18 +128,21 @@ docs/                 architecture notes
 
 ## Artwork
 
-Every cat has two sprite sheets in `assets/cats/`: `<id>_walk.png` and
-`<id>_react.png`. A sheet is a horizontal strip of square frames (64x64 each,
-RGBA, 8-bit, the cat facing right). `tools/make_placeholder_sprite.py`
+Every cat has five sprite sheets in `assets/cats/`: `<id>_walk.png`,
+`<id>_idle.png`, `<id>_sit.png`, `<id>_sleep.png` and `<id>_react.png`. A
+sheet is a horizontal strip of square frames (64x64 each, RGBA, 8-bit, the cat
+facing right). `tools/make_placeholder_sprite.py`
 generates the current placeholder art; replace the PNGs with real artwork to
-change the look. Cat names, speeds and descriptions live in `src/cats.rs`.
+change the look. Cat names, speeds, personalities and descriptions live in
+`src/cats.rs`.
 
 ## Roadmap
 
 - [x] Transparent, borderless, always-on-top window that walks along the floor
 - [x] Sprite animation with mirroring
 - [x] Cat selection window with three cats that differ in speed and reaction
-- [ ] Behaviour state machine (idle, sit, sleep, groom) with per-cat personality
+- [x] Behaviour state machine (walk, idle, sit, sleep) with per-cat personality
+- [ ] More behaviours (grooming, chasing the mouse cursor, ...)
 - [ ] Cats as data files instead of Rust code
 - [ ] Mouse interaction: pick up, drop (gravity)
 - [ ] System tray icon (measured against the memory budget), settings file, multi-monitor, autostart

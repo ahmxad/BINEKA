@@ -25,6 +25,17 @@ pub fn create_event_loop() -> EventLoop<()> {
     builder.build().expect("failed to create the event loop")
 }
 
+/// Returns a random seed for the cat's decisions.
+///
+/// The standard library seeds its hash maps from the operating system's
+/// random source, which is reused here so that no extra dependency is needed.
+pub fn random_seed() -> u64 {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+
+    RandomState::new().build_hasher().finish()
+}
+
 /// Creates the small, transparent, borderless, always-on-top cat window.
 pub fn create_pet_window(event_loop: &ActiveEventLoop) -> Window {
     let attributes = WindowAttributes::default()

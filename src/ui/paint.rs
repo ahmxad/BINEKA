@@ -13,7 +13,7 @@ use super::theme::{
 use crate::assets::CatSprites;
 use crate::cats::CatProfile;
 use crate::config::SPRITE_SIZE;
-use crate::sim::Rect;
+use crate::sim::{Activity, Rect};
 
 const TITLE: &str = "Select your pet cat";
 const SUBTITLE: &str = "Click a cat to meet it";
@@ -146,16 +146,29 @@ fn paint_card(
 
         let x = info.x + PADDING + 4.0;
         let speed = format!("Speed: {}", profile.speed_class().label());
-        text.draw(canvas, x, info.y + 16.0, &speed, TextStyle::bold(16), TEXT);
+        text.draw(canvas, x, info.y + 14.0, &speed, TextStyle::bold(16), TEXT);
         for (i, line) in profile.description.iter().enumerate() {
-            let y = info.y + 44.0 + 20.0 * i as f32;
+            let y = info.y + 38.0 + 20.0 * i as f32;
             text.draw(canvas, x, y, line, TextStyle::regular(15), TEXT);
         }
+        let habits = format!(
+            "Walks: {}   Naps: {}",
+            profile.personality.tendency(Activity::Walk).label(),
+            profile.personality.tendency(Activity::Sleep).label(),
+        );
+        text.draw(
+            canvas,
+            x,
+            info.y + 84.0,
+            &habits,
+            TextStyle::regular(15),
+            TEXT,
+        );
         let reaction = format!("When clicked: {}", profile.reaction.description());
         text.draw(
             canvas,
             x,
-            info.y + 96.0,
+            info.y + 106.0,
             &reaction,
             TextStyle::regular(15),
             TEXT_MUTED,

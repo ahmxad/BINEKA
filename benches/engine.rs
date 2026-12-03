@@ -9,18 +9,49 @@ use std::time::Duration;
 use bineka::assets;
 use bineka::config::{FLOOR_MARGIN, PICKER_SIZE, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
 use bineka::render::draw_frame;
-use bineka::sim::{Animation, Cat, Rect};
+use bineka::sim::{Animation, Behavior, Cat, Personality, Pet, Rect, Rng};
 use bineka::ui::Picker;
 use criterion::{criterion_group, criterion_main, Criterion};
 
 const SIDE: usize = SPRITE_SIZE as usize;
 
-fn bench_cat_update(c: &mut Criterion) {
+fn bench_cat_walk(c: &mut Criterion) {
     let screen = Rect::new(0.0, 0.0, 1920.0, 1080.0);
     let mut cat = Cat::new(SPRITE_SIZE as f32, WALK_SPEED);
 
-    c.bench_function("cat_update_one_tick", |b| {
-        b.iter(|| cat.update(black_box(TICK.as_secs_f32()), screen, FLOOR_MARGIN))
+    c.bench_function("cat_walk_one_tick", |b| {
+        b.iter(|| cat.walk(black_box(TICK.as_secs_f32()), screen, FLOOR_MARGIN))
+    });
+}
+
+fn bench_pet_tick(c: &mut Criterion) {
+    let screen = Rect::new(0.0, 0.0, 1920.0, 1080.0);
+    let personality = Personality {
+        walk: 5,
+        idle: 3,
+        sit: 4,
+        sleep: 3,
+    };
+    let mut pet = Pet::new(SPRITE_SIZE as f32, WALK_SPEED, personality, Rng::new(1));
+
+    c.bench_function("pet_tick_one_tick", |b| {
+        b.iter(|| pet.tick(black_box(TICK), screen, FLOOR_MARGIN))
+    });
+}
+
+fn bench_behavior_advance(c: &mut Criterion) {
+    let personality = Personality {
+        walk: 5,
+        idle: 3,
+        sit: 4,
+        sleep: 3,
+    };
+    let mut rng = Rng::new(1);
+    let mut behavior = Behavior::new(personality, &mut rng);
+
+    // A full minute per step forces activity switches, the expensive path.
+    c.bench_function("behavior_advance_one_minute", |b| {
+        b.iter(|| behavior.advance(black_box(Duration::from_secs(60)), &mut rng))
     });
 }
 
@@ -71,6 +102,6 @@ criterion_group! {
     config = Criterion::default()
         .warm_up_time(Duration::from_millis(500))
         .measurement_time(Duration::from_secs(2));
-    targets = bench_cat_update, bench_animation_advance, bench_draw_frame, bench_decode_sprites, bench_picker
+    targets = bench_cat_walk, bench_pet_tick, bench_behavior_advance, bench_animation_advance, bench_draw_frame, bench_decode_sprites, bench_picker
 }
 criterion_main!(benches);

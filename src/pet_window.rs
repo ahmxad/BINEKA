@@ -1,4 +1,4 @@
-//! The small transparent window in which the chosen cat walks around.
+//! The small transparent window in which the chosen cat lives.
 
 use std::num::NonZeroU32;
 use std::rc::Rc;
@@ -8,7 +8,7 @@ use bineka::assets::{self, CatSprites};
 use bineka::cats::CatProfile;
 use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE};
 use bineka::render;
-use bineka::sim::{Animation, Cat, Playback, Rect};
+use bineka::sim::{Activity, Animation, Pet, Playback, Rect, Rng};
 use softbuffer::{Context, Surface};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -23,15 +23,18 @@ pub enum PetEvent {
     OpenPicker,
 }
 
-/// A cat walking in its own window.
+/// A cat living in its own window.
 pub struct PetWindow {
     window: Rc<Window>,
     surface: Surface<Rc<Window>, Rc<Window>>,
     area: Rect,
-    cat: Cat,
-    walk: Animation,
-    reaction: Option<Playback>,
+    profile: &'static CatProfile,
+    pet: Pet,
     sprites: CatSprites,
+    /// The activity `animation` belongs to.
+    animated: Activity,
+    animation: Animation,
+    reaction: Option<Playback>,
 }
 
 impl PetWindow {
@@ -45,14 +48,25 @@ impl PetWindow {
         let area = platform::screen_area(&window, event_loop);
         window.request_redraw();
 
+        let pet = Pet::new(
+            SPRITE_SIZE as f32,
+            profile.speed,
+            profile.personality,
+            Rng::new(platform::random_seed()),
+        );
+        let animated = pet.activity();
+        let animation = Self::animation_for(profile, &sprites, animated);
+
         Self {
             window,
             surface,
             area,
-            cat: Cat::new(SPRITE_SIZE as f32, profile.speed),
-            walk: Animation::new(sprites.walk.len(), profile.walk_frame),
-            reaction: None,
+            profile,
+            pet,
             sprites,
+            animated,
+            animation,
+            reaction: None,
         }
     }
 
@@ -75,7 +89,7 @@ impl PetWindow {
                 ..
             } => match button {
                 MouseButton::Left => {
-                    self.start_reaction();
+                    self.poke();
                     None
                 }
                 MouseButton::Right => Some(PetEvent::OpenPicker),
@@ -87,44 +101,67 @@ impl PetWindow {
 
     /// Moves the simulation forward by `dt`.
     pub fn tick(&mut self, dt: Duration) {
-        let mut changed = false;
+        let mut redraw = false;
 
         if let Some(reaction) = &mut self.reaction {
             // The cat stands still while it reacts.
-            changed |= reaction.advance(dt);
+            redraw |= reaction.advance(dt);
             if reaction.is_finished() {
                 self.reaction = None;
-                changed = true;
+                redraw = true;
             }
         } else {
-            let was_facing_right = self.cat.facing_right();
-            self.cat.update(dt.as_secs_f32(), self.area, FLOOR_MARGIN);
-            self.window
-                .set_outer_position(PhysicalPosition::new(self.cat.x as i32, self.cat.y as i32));
-            changed |= self.walk.advance(dt);
-            changed |= was_facing_right != self.cat.facing_right();
+            let update = self.pet.tick(dt, self.area, FLOOR_MARGIN);
+            if update.moved {
+                self.window.set_outer_position(PhysicalPosition::new(
+                    self.pet.x() as i32,
+                    self.pet.y() as i32,
+                ));
+            }
+            self.sync_animation();
+            redraw |= update.redraw | self.animation.advance(dt);
         }
 
         // Redraw only when something visible changed, so the process stays
         // idle most of the time.
-        if changed {
+        if redraw {
             self.window.request_redraw();
         }
     }
 
-    fn start_reaction(&mut self) {
-        if self.reaction.is_none() {
-            self.reaction = Some(Playback::new(self.sprites.react.len(), REACTION_FRAME));
-            self.window.request_redraw();
+    /// The user clicked the cat: it wakes up if it was asleep, and reacts.
+    fn poke(&mut self) {
+        if self.reaction.is_some() {
+            return;
         }
+        self.pet.wake_up();
+        self.sync_animation();
+        self.reaction = Some(Playback::new(self.sprites.react.len(), REACTION_FRAME));
+        self.window.request_redraw();
+    }
+
+    /// Restarts the animation when the pet switched to another activity.
+    fn sync_animation(&mut self) {
+        let activity = self.pet.activity();
+        if activity != self.animated {
+            self.animated = activity;
+            self.animation = Self::animation_for(self.profile, &self.sprites, activity);
+        }
+    }
+
+    fn animation_for(profile: &CatProfile, sprites: &CatSprites, activity: Activity) -> Animation {
+        Animation::new(
+            sprites.frames(activity).len(),
+            profile.frame_duration(activity),
+        )
     }
 
     fn redraw(&mut self) {
         let frame = match &self.reaction {
             Some(reaction) => &self.sprites.react[reaction.current_frame()],
-            None => &self.sprites.walk[self.walk.current_frame()],
+            None => &self.sprites.frames(self.animated)[self.animation.current_frame()],
         };
-        let flip = !self.cat.facing_right();
+        let flip = !self.pet.facing_right();
 
         let side = NonZeroU32::new(SPRITE_SIZE).expect("SPRITE_SIZE must be non-zero");
         self.surface

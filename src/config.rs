@@ -21,6 +21,16 @@ pub const TICK: Duration = Duration::from_millis(80);
 /// How long one frame of the walk animation stays on screen.
 pub const WALK_FRAME: Duration = Duration::from_millis(160);
 
+/// How long one frame of the idle animation stays on screen.
+pub const IDLE_FRAME: Duration = Duration::from_millis(300);
+
+/// How long one frame of the sitting animation stays on screen.
+pub const SIT_FRAME: Duration = Duration::from_millis(350);
+
+/// How long one frame of the sleeping animation stays on screen (slow, like
+/// breathing).
+pub const SLEEP_FRAME: Duration = Duration::from_millis(600);
+
 /// Screen size `(width, height)` assumed when no monitor can be detected.
 pub const FALLBACK_SCREEN: (f32, f32) = (1280.0, 720.0);
 

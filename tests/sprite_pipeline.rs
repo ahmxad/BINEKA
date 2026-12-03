@@ -11,9 +11,18 @@ fn all_animations() -> Vec<(String, Vec<Vec<u32>>)> {
     catalog()
         .iter()
         .flat_map(|profile| {
-            let CatSprites { walk, react } = assets::load_sprites(profile.id).unwrap();
+            let CatSprites {
+                walk,
+                idle,
+                sit,
+                sleep,
+                react,
+            } = assets::load_sprites(profile.id).unwrap();
             [
                 (format!("{} walk", profile.name), walk),
+                (format!("{} idle", profile.name), idle),
+                (format!("{} sit", profile.name), sit),
+                (format!("{} sleep", profile.name), sleep),
                 (format!("{} react", profile.name), react),
             ]
         })
@@ -57,10 +66,37 @@ fn the_cats_look_different_from_each_other() {
 }
 
 #[test]
-fn a_reaction_differs_from_the_walk_cycle_of_the_same_cat() {
+fn the_animations_of_one_cat_look_different_from_each_other() {
     for profile in catalog() {
         let sprites = assets::load_sprites(profile.id).unwrap();
-        assert_ne!(sprites.walk, sprites.react, "{}", profile.name);
+        let animations = [
+            &sprites.walk,
+            &sprites.idle,
+            &sprites.sit,
+            &sprites.sleep,
+            &sprites.react,
+        ];
+        for (i, a) in animations.iter().enumerate() {
+            for b in &animations[i + 1..] {
+                assert_ne!(a, b, "{}", profile.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_activity_has_sprites_for_every_cat() {
+    use bineka::sim::Activity;
+
+    for profile in catalog() {
+        let sprites = assets::load_sprites(profile.id).unwrap();
+        for activity in Activity::ALL {
+            assert!(
+                !sprites.frames(activity).is_empty(),
+                "{} {activity:?}",
+                profile.name
+            );
+        }
     }
 }
 

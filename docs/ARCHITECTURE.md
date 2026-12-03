@@ -13,7 +13,7 @@
  library crate (bineka)                          binary crate (bineka)
 ┌─────────────────────────────────────┐        ┌───────────────────────────┐
 │ sim     pure simulation             │        │ main           entry point│
-│         (Cat, Animation, Playback)  │◄───────│ app            routes     │
+│         (Pet, Behavior, Animation)  │◄───────│ app            routes     │
 │ cats    the cats, as plain data     │        │                events     │
 │ assets  embedded PNG -> pixels      │        │ pet_window     the cat    │
 │ render  frame -> pixel buffer       │        │ picker_window  selection  │
@@ -49,6 +49,38 @@ Hiding the selection window removes it from the taskbar, so it does not clutter
 it. A system tray icon is deliberately not implemented yet, see
 [Tray icon](#tray-icon).
 
+## The simulation (`sim`)
+
+A cat is made of a body and a mind, kept apart on purpose:
+
+| Type | Responsibility |
+|------|----------------|
+| `Cat` | The **body**: position, facing, how to walk and how to stand. Knows nothing about *when*. |
+| `Behavior` | The **mind**: which `Activity` is going on and for how long. Knows nothing about positions. |
+| `Personality` | Data: one weight per activity. Shapes the choices of a `Behavior`. |
+| `Activity` | `Walk`, `Idle`, `Sit`, `Sleep`, and which activity may follow which. |
+| `Pet` | A `Cat` plus a `Behavior` plus an `Rng`. This is what the window talks to. |
+| `Animation`, `Playback` | Frame timing: a looping animation and a one-shot one (click reactions). |
+| `Rng` | A small seedable random generator (xorshift64*), so no `rand` dependency. |
+
+How a decision is made: when the current activity runs out, `Behavior` looks at
+the allowed successors of that activity (`Activity::successors`) and picks one
+with a probability proportional to the cat's `Personality` weights. The
+durations come from `Timings`. All randomness comes from an `Rng` that is
+passed in, so a run with a fixed seed is reproducible; the application seeds
+it from the operating system, tests use fixed seeds.
+
+```
+Walk  -> Idle | Sit
+Idle  -> Walk | Sit
+Sit   -> Walk | Idle | Sleep
+Sleep -> Sit  | Idle
+```
+
+Rules that follow from the graph, all covered by tests: a cat never repeats an
+activity, falls asleep only after sitting, and never wakes up straight into a
+walk. Clicking a sleeping cat wakes it up into sitting.
+
 ## The selection window (`ui`)
 
 Drawn on the CPU without a GUI toolkit. A toolkit such as GTK or Qt would use
@@ -71,9 +103,10 @@ and hit tests are covered by property tests.
 
 ## Cats are data
 
-A cat is a `CatProfile` in `cats.rs` (name, description, speed, animation
-speed, reaction) plus two sprite sheets in `assets/cats/`. The engine is the
-same for every cat; adding a cat means adding one entry and two PNG files.
+A cat is a `CatProfile` in `cats.rs` (name, description, speed, walk animation
+speed, personality, click reaction) plus five sprite sheets in `assets/cats/`.
+The engine is the same for every cat; adding a cat means adding one entry and
+five PNG files.
 A later step moves the profiles out of Rust code into data files.
 
 ## Rules
@@ -89,11 +122,12 @@ A later step moves the profiles out of Rust code into data files.
 - The pet window is only as large as the sprite (64x64) and is moved across
   the screen. A full-screen overlay would cost far more memory and CPU.
 - One tick runs every 80 ms. Between ticks the event loop sleeps
-  (`ControlFlow::WaitUntil`).
+  (`ControlFlow::WaitUntil`). The tick rate does not drop while the cat sleeps;
+  only the redraws do (a sleeping cat redraws about twice a second).
 - Windows are redrawn only when something visible changed (animation frame,
   walking direction, highlighted button).
 - Sprites are decoded into premultiplied `0xAARRGGBB` buffers when needed:
-  64 KB per animation of four 64x64 frames.
+  64 KB per animation of four 64x64 frames, so about 320 KB per cat.
 - Rendering is done on the CPU with softbuffer. No GPU context, no webview.
 - Text uses `ab_glyph`, which reads glyph outlines from the font file on
   demand. The first version used `fontdue`, which parses every glyph of a font
@@ -134,12 +168,12 @@ Cargo feature).
 
 | Layer | Tests |
 |-------|-------|
-| `sim` | Unit tests for edge cases, property tests for invariants (the cat never leaves the walk area, animation frame matches elapsed time, playback never goes backwards) |
+| `sim` | Unit tests for edge cases, property tests for invariants (the pet never leaves the walk area whatever it does, every activity change follows the allowed graph, animation frame matches elapsed time, random numbers stay in range) |
 | `cats` | Catalog invariants (unique ids, positive speeds, cats really differ), speed class is monotonic |
 | `assets` | Unit tests for decoding, every cat has complete sprites, premultiplied-alpha invariant |
 | `render` | Unit tests, property test that mirroring twice restores the frame |
 | `ui` | Canvas clipping and blending, text measuring, layout without overlaps, state machine properties (at most one open card), painting checks |
-| Whole engine | Integration tests in `tests/`: ten-minute walks of every cat, a user working through the selection window, the sprite pipeline |
+| Whole engine | Integration tests in `tests/`: an hour in the life of every cat (stays on the floor, personalities show in how long each cat sleeps and walks, natural order of activities, reproducible with a seed), a user working through the selection window, the sprite pipeline |
 | Hot paths | Criterion benchmarks in `benches/` |
 | Documentation | Doc tests on public items |
 
