@@ -23,3 +23,9 @@ pub const WALK_FRAME: Duration = Duration::from_millis(160);
 
 /// Screen size `(width, height)` assumed when no monitor can be detected.
 pub const FALLBACK_SCREEN: (f32, f32) = (1280.0, 720.0);
+
+/// Size `(width, height)` in pixels of the cat selection window.
+pub const PICKER_SIZE: (u32, u32) = (520, 640);
+
+/// How long one frame of a click reaction animation stays on screen.
+pub const REACTION_FRAME: Duration = Duration::from_millis(110);

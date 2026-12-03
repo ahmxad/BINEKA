@@ -7,9 +7,10 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use bineka::assets;
-use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
+use bineka::config::{FLOOR_MARGIN, PICKER_SIZE, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
 use bineka::render::draw_frame;
 use bineka::sim::{Animation, Cat, Rect};
+use bineka::ui::Picker;
 use criterion::{criterion_group, criterion_main, Criterion};
 
 const SIDE: usize = SPRITE_SIZE as usize;
@@ -32,7 +33,7 @@ fn bench_animation_advance(c: &mut Criterion) {
 }
 
 fn bench_draw_frame(c: &mut Criterion) {
-    let frame = assets::walk_frames().remove(0);
+    let frame = assets::load_sprites("mango").unwrap().walk.remove(0);
     let mut buffer = vec![0u32; SIDE * SIDE];
 
     c.bench_function("draw_frame_64x64", |b| {
@@ -44,8 +45,24 @@ fn bench_draw_frame(c: &mut Criterion) {
 }
 
 fn bench_decode_sprites(c: &mut Criterion) {
-    c.bench_function("decode_walk_sprites_at_startup", |b| {
-        b.iter(|| black_box(assets::walk_frames()))
+    c.bench_function("decode_one_cat_at_startup", |b| {
+        b.iter(|| black_box(assets::load_sprites(black_box("mango"))))
+    });
+}
+
+fn bench_picker(c: &mut Criterion) {
+    let (width, height) = PICKER_SIZE;
+    let mut pixels = vec![0u32; (width * height) as usize];
+
+    c.bench_function("picker_open_window", |b| {
+        b.iter(|| black_box(Picker::new(width, height)))
+    });
+
+    // Painting reuses the glyph cache, like every redraw after the first.
+    let mut picker = Picker::new(width, height);
+    picker.paint(&mut pixels);
+    c.bench_function("picker_paint_warm", |b| {
+        b.iter(|| picker.paint(black_box(&mut pixels)))
     });
 }
 
@@ -54,6 +71,6 @@ criterion_group! {
     config = Criterion::default()
         .warm_up_time(Duration::from_millis(500))
         .measurement_time(Duration::from_secs(2));
-    targets = bench_cat_update, bench_animation_advance, bench_draw_frame, bench_decode_sprites
+    targets = bench_cat_update, bench_animation_advance, bench_draw_frame, bench_decode_sprites, bench_picker
 }
 criterion_main!(benches);

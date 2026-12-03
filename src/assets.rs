@@ -5,34 +5,60 @@
 
 use crate::config::SPRITE_SIZE;
 
-static WALK_PNG: &[u8] = include_bytes!("../assets/cat_walk.png");
+static MANGO_WALK: &[u8] = include_bytes!("../assets/cats/mango_walk.png");
+static MANGO_REACT: &[u8] = include_bytes!("../assets/cats/mango_react.png");
+static SHADOW_WALK: &[u8] = include_bytes!("../assets/cats/shadow_walk.png");
+static SHADOW_REACT: &[u8] = include_bytes!("../assets/cats/shadow_react.png");
+static SNOW_WALK: &[u8] = include_bytes!("../assets/cats/snow_walk.png");
+static SNOW_REACT: &[u8] = include_bytes!("../assets/cats/snow_react.png");
 
 /// One sprite frame: `SPRITE_SIZE * SPRITE_SIZE` pixels in premultiplied
 /// `0xAARRGGBB` format, stored row by row.
 pub type Frame = Vec<u32>;
 
-/// Decodes the frames of the walk animation.
+/// The decoded animations of one cat.
+#[derive(Debug, Clone)]
+pub struct CatSprites {
+    /// Frames of the walk cycle.
+    pub walk: Vec<Frame>,
+    /// Frames of the reaction played when the cat is clicked.
+    pub react: Vec<Frame>,
+}
+
+/// Decodes the sprite sheets of the cat with the given identifier.
 ///
-/// The embedded sheet is a horizontal strip of square frames.
+/// Returns `None` for an unknown identifier. Each sheet is a horizontal strip
+/// of square frames.
 ///
 /// # Panics
 ///
-/// Panics if the embedded PNG is malformed. That is a build-time mistake,
-/// not a run-time condition, so it is not reported as an error.
+/// Panics if an embedded PNG is malformed. That is a build-time mistake, not
+/// a run-time condition, so it is not reported as an error.
 ///
 /// # Examples
 ///
 /// ```
 /// use bineka::{assets, config::SPRITE_SIZE};
 ///
-/// let frames = assets::walk_frames();
+/// let sprites = assets::load_sprites("mango").expect("mango is built in");
 /// let side = SPRITE_SIZE as usize;
 ///
-/// assert!(!frames.is_empty());
-/// assert!(frames.iter().all(|frame| frame.len() == side * side));
+/// assert!(!sprites.walk.is_empty() && !sprites.react.is_empty());
+/// assert!(sprites.walk.iter().all(|frame| frame.len() == side * side));
+/// assert!(assets::load_sprites("no-such-cat").is_none());
 /// ```
-pub fn walk_frames() -> Vec<Frame> {
-    decode_strip(WALK_PNG, SPRITE_SIZE as usize)
+pub fn load_sprites(cat_id: &str) -> Option<CatSprites> {
+    let (walk, react) = match cat_id {
+        "mango" => (MANGO_WALK, MANGO_REACT),
+        "shadow" => (SHADOW_WALK, SHADOW_REACT),
+        "snow" => (SNOW_WALK, SNOW_REACT),
+        _ => return None,
+    };
+    let size = SPRITE_SIZE as usize;
+    Some(CatSprites {
+        walk: decode_strip(walk, size),
+        react: decode_strip(react, size),
+    })
 }
 
 fn decode_strip(bytes: &[u8], frame_size: usize) -> Vec<Frame> {
@@ -77,20 +103,31 @@ fn premultiply(r: u8, g: u8, b: u8, a: u8) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cats::catalog;
     use proptest::prelude::*;
 
     #[test]
-    fn walk_sheet_has_four_full_frames() {
-        let frames = walk_frames();
-        assert_eq!(frames.len(), 4);
-        for frame in &frames {
-            assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
+    fn every_cat_has_four_full_frames_per_animation() {
+        for cat in catalog() {
+            let sprites = load_sprites(cat.id).expect("catalog cat has sprites");
+            for animation in [&sprites.walk, &sprites.react] {
+                assert_eq!(animation.len(), 4, "{}", cat.id);
+                for frame in animation {
+                    assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
+                }
+            }
         }
     }
 
     #[test]
+    fn unknown_cats_have_no_sprites() {
+        assert!(load_sprites("").is_none());
+        assert!(load_sprites("no-such-cat").is_none());
+    }
+
+    #[test]
     fn frames_have_both_transparent_and_solid_pixels() {
-        let frame = &walk_frames()[0];
+        let frame = &load_sprites("mango").unwrap().walk[0];
         assert!(frame.iter().any(|p| p >> 24 == 0));
         assert!(frame.iter().any(|p| p >> 24 == 0xFF));
     }
@@ -105,7 +142,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "sheet height")]
     fn rejects_a_sheet_with_the_wrong_height() {
-        let _ = decode_strip(WALK_PNG, 32);
+        let _ = decode_strip(MANGO_WALK, 32);
     }
 
     proptest! {

@@ -6,7 +6,9 @@
 mod animation;
 mod cat;
 mod geometry;
+mod playback;
 
 pub use animation::Animation;
 pub use cat::Cat;
 pub use geometry::Rect;
+pub use playback::Playback;

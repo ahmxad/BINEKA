@@ -1,8 +1,10 @@
-//! Entry point of the desktop cat application.
+//! Entry point of the bineka desktop cat application.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
 mod app;
+mod pet_window;
+mod picker_window;
 mod platform;
 
 fn main() {
