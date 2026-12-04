@@ -8,7 +8,7 @@ use bineka::assets::{self, CatSprites};
 use bineka::cats::CatProfile;
 use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE};
 use bineka::render;
-use bineka::sim::{Activity, Animation, Pet, Playback, Rect, Rng};
+use bineka::sim::{Activity, Animation, Interval, Pet, Playback, Rect, Rng};
 use softbuffer::{Context, Surface};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -16,6 +16,10 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowId};
 
 use crate::platform;
+
+/// How often the monitor area is read again, so that resolution changes and
+/// monitor hot-plugging are noticed.
+const AREA_REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Something the application has to react to.
 pub enum PetEvent {
@@ -28,6 +32,7 @@ pub struct PetWindow {
     window: Rc<Window>,
     surface: Surface<Rc<Window>, Rc<Window>>,
     area: Rect,
+    area_refresh: Interval,
     profile: &'static CatProfile,
     pet: Pet,
     sprites: CatSprites,
@@ -45,7 +50,7 @@ impl PetWindow {
         let context =
             Context::new(window.clone()).expect("failed to create the softbuffer context");
         let surface = Surface::new(&context, window.clone()).expect("failed to create the surface");
-        let area = platform::screen_area(&window, event_loop);
+        let area = platform::screen_area(&window);
         window.request_redraw();
 
         let pet = Pet::new(
@@ -61,6 +66,7 @@ impl PetWindow {
             window,
             surface,
             area,
+            area_refresh: Interval::new(AREA_REFRESH_INTERVAL),
             profile,
             pet,
             sprites,
@@ -101,6 +107,7 @@ impl PetWindow {
 
     /// Moves the simulation forward by `dt`.
     pub fn tick(&mut self, dt: Duration) {
+        self.refresh_area(dt);
         let mut redraw = false;
 
         if let Some(reaction) = &mut self.reaction {
@@ -129,6 +136,12 @@ impl PetWindow {
         }
     }
 
+    /// Reads the monitor area again every `AREA_REFRESH_INTERVAL`.
+    fn refresh_area(&mut self, dt: Duration) {
+        if self.area_refresh.advance(dt) {
+            self.area = platform::screen_area(&self.window);
+        }
+    }
     /// The user clicked the cat: it wakes up if it was asleep, and reacts.
     fn poke(&mut self) {
         if self.reaction.is_some() {

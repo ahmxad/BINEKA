@@ -182,6 +182,30 @@ mod tests {
         assert!(!p.wake_up());
     }
 
+    #[test]
+    fn a_pet_is_pulled_back_inside_a_smaller_area() {
+        let mut p = pet(7);
+
+        // Walk until the pet is far to the right on the big screen.
+        let mut far_right = false;
+        for _ in 0..200_000 {
+            p.tick(TICK, SCREEN, 48.0);
+            if p.x() > 1100.0 {
+                far_right = true;
+                break;
+            }
+        }
+        assert!(far_right, "the pet never reached the right side");
+
+        // The monitor shrinks: the pet is now outside the new area.
+        let small = Rect::new(0.0, 0.0, 1024.0, 600.0);
+        let update = p.tick(TICK, small, 48.0);
+
+        assert!(update.moved, "the window has to be moved back");
+        assert!(p.x() >= small.x && p.x() <= small.right() - 64.0);
+        assert_eq!(p.y(), small.bottom() - 64.0 - 48.0);
+    }
+
     proptest! {
         #[test]
         fn the_pet_always_stays_on_the_floor_inside_the_area(
@@ -199,6 +223,30 @@ mod tests {
                 p.tick(Duration::from_millis(ms), area, margin);
                 prop_assert!(p.x() >= min_x && p.x() <= max_x);
                 prop_assert_eq!(p.y(), area.bottom() - 64.0 - margin);
+            }
+        }
+                #[test]
+        fn the_pet_stays_inside_the_area_after_the_area_changes(
+            seed in any::<u64>(),
+            first_width in 200.0f32..4000.0, first_height in 100.0f32..3000.0,
+            second_width in 200.0f32..4000.0, second_height in 100.0f32..3000.0,
+            margin in 0.0f32..100.0,
+            steps_before in prop::collection::vec(1u64..30_000, 1..40),
+            steps_after in prop::collection::vec(1u64..30_000, 1..40),
+        ) {
+            let first = Rect::new(0.0, 0.0, first_width, first_height);
+            let second = Rect::new(0.0, 0.0, second_width, second_height);
+            let mut p = Pet::new(64.0, 80.0, BALANCED, Rng::new(seed));
+
+            for ms in steps_before {
+                p.tick(Duration::from_millis(ms), first, margin);
+            }
+
+            let max_x = (second.right() - 64.0).max(second.x);
+            for ms in steps_after {
+                p.tick(Duration::from_millis(ms), second, margin);
+                prop_assert!(p.x() >= second.x && p.x() <= max_x);
+                prop_assert_eq!(p.y(), second.bottom() - 64.0 - margin);
             }
         }
     }

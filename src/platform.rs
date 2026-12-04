@@ -65,10 +65,10 @@ pub fn create_picker_window(event_loop: &ActiveEventLoop) -> Window {
 
 /// Returns the area of the monitor showing `window`, or of the primary
 /// monitor, or a fallback if no monitor can be detected.
-pub fn screen_area(window: &Window, event_loop: &ActiveEventLoop) -> Rect {
+pub fn screen_area(window: &Window) -> Rect {
     let monitor = window
         .current_monitor()
-        .or_else(|| event_loop.primary_monitor());
+        .or_else(|| window.primary_monitor());
 
     match monitor {
         Some(monitor) => {
