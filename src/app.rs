@@ -44,25 +44,21 @@ impl App {
             return;
         };
 
-        if matches!(event, WindowEvent::CloseRequested) {
-            // Closing the window hides it while a cat is running; without a
-            // cat there would be nothing left to show, so the program ends.
-            if self.pet.is_some() {
-                picker.hide();
-            } else {
-                event_loop.exit();
-            }
-            return;
-        }
+        let action = if matches!(event, WindowEvent::CloseRequested) {
+            Action::Hide
+        } else {
+            picker.handle_event(&event)
+        };
 
-        match picker.handle_event(&event) {
+        match action {
             Action::None => {}
             Action::Choose(profile) => {
                 self.pet = Some(PetWindow::new(event_loop, profile));
                 picker.hide();
             }
-            Action::Hide => picker.hide(),
-            Action::Quit => event_loop.exit(),
+            // Without a cat, hiding would leave nothing to bring the program back.
+            Action::Hide if self.pet.is_some() => picker.hide(),
+            Action::Hide | Action::Quit => event_loop.exit(),
         }
     }
 
