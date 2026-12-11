@@ -46,12 +46,12 @@ impl Picker {
             .map(|cat| load_sprites(cat.id).expect("every catalog cat has sprites"))
             .collect();
         let walk_frames: Vec<usize> = sprites.iter().map(|cat| cat.walk.len()).collect();
-        let react_frames = sprites[0].react.len();
+        let react_frames: Vec<usize> = sprites.iter().map(|cat| cat.react.len()).collect();
         Self {
             state: PickerState::new(
                 catalog(),
                 &walk_frames,
-                react_frames,
+                &react_frames,
                 width as f32,
                 height as f32,
             ),

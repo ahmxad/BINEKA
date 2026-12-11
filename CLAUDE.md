@@ -25,7 +25,7 @@
 ## Known issues (none scheduled)
 1. Cat window shows in the taskbar. 2. 80 ms tick keeps running while the cat sleeps.
 3. Picker is not HiDPI aware. 4. Windows/macOS transparency needs a real-machine test.
-5. Picker takes react_frames from sprites[0] only. 6. Ideas: cats as data files,
+5. Ideas: cats as data files,
 remember chosen cat, drag with gravity.
 
 ## Working agreement

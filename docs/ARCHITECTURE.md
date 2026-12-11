@@ -121,13 +121,14 @@ A later step moves the profiles out of Rust code into data files.
 
 - The pet window is only as large as the sprite (64x64) and is moved across
   the screen. A full-screen overlay would cost far more memory and CPU.
-- One tick runs every 80 ms. Between ticks the event loop sleeps
-  (`ControlFlow::WaitUntil`). The tick rate does not drop while the cat sleeps;
-  only the redraws do (a sleeping cat redraws about twice a second).
+- A tick runs every 16 ms while the cat walks and every 80 ms otherwise.
+  Between ticks the event loop sleeps (`ControlFlow::WaitUntil`). The tick rate
+  does not drop further while the cat sleeps; only the redraws do (a sleeping
+  cat redraws about twice a second).
 - Windows are redrawn only when something visible changed (animation frame,
   walking direction, highlighted button).
 - Sprites are decoded into premultiplied `0xAARRGGBB` buffers when needed:
-  64 KB per animation of four 64x64 frames, so about 320 KB per cat.
+  16 KB per 64x64 frame, so a few hundred KB per cat.
 - Rendering is done on the CPU with softbuffer. No GPU context, no webview.
 - Text uses `ab_glyph`, which reads glyph outlines from the font file on
   demand. The first version used `fontdue`, which parses every glyph of a font
