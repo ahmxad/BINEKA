@@ -3,10 +3,9 @@
 //! This module contains no cat behaviour and no drawing code; it only decides
 //! which window handles which event and what happens after a user action.
 
-use std::time::Instant;
-
 use bineka::config::TICK;
 use bineka::ui::Action;
+use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
@@ -29,6 +28,14 @@ impl App {
             picker: None,
             pet: None,
             last_tick: Instant::now(),
+        }
+    }
+
+    /// The time until the next tick: short while the cat walks.
+    fn tick_interval(&self) -> Duration {
+        match &self.pet {
+            Some(pet) => pet.tick_interval(),
+            None => TICK,
         }
     }
 
@@ -87,7 +94,7 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let elapsed = self.last_tick.elapsed();
-        if elapsed >= TICK {
+        if elapsed >= self.tick_interval() {
             self.last_tick = Instant::now();
             if let Some(pet) = &mut self.pet {
                 pet.tick(elapsed);
@@ -96,7 +103,10 @@ impl ApplicationHandler for App {
                 picker.tick(elapsed);
             }
         }
-        // Sleep until the next tick: CPU usage stays near zero.
-        event_loop.set_control_flow(ControlFlow::WaitUntil(self.last_tick + TICK));
+        // Sleep until the next tick. The interval is read after ticking,
+        // because the cat may have started or stopped walking.
+        event_loop.set_control_flow(ControlFlow::WaitUntil(
+            self.last_tick + self.tick_interval(),
+        ));
     }
 }

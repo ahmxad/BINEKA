@@ -18,6 +18,13 @@ pub const FLOOR_MARGIN: f32 = 48.0;
 /// A low tick rate keeps CPU usage close to zero.
 pub const TICK: Duration = Duration::from_millis(80);
 
+/// Interval between simulation ticks while the cat is walking (about 30
+/// frames per second).
+///
+/// Moving the window more often makes the walk look smooth. The slower
+/// `TICK` is used for everything else.
+pub const WALK_TICK: Duration = Duration::from_millis(16);
+
 /// How long one frame of the walk animation stays on screen.
 pub const WALK_FRAME: Duration = Duration::from_millis(160);
 

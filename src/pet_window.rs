@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use bineka::assets::{self, CatSprites};
 use bineka::cats::CatProfile;
-use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE};
+use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE, TICK, WALK_TICK};
 use bineka::render;
 use bineka::sim::{Activity, Animation, Interval, Pet, Playback, Rect, Rng};
 use softbuffer::{Context, Surface};
@@ -102,6 +102,16 @@ impl PetWindow {
                 _ => None,
             },
             _ => None,
+        }
+    }
+
+    /// How long the application may wait before the next tick: short while
+    /// the cat walks, longer otherwise.
+    pub fn tick_interval(&self) -> Duration {
+        if self.reaction.is_none() && self.pet.activity() == Activity::Walk {
+            WALK_TICK
+        } else {
+            TICK
         }
     }
 
