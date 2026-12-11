@@ -65,7 +65,7 @@ Consider contributing to this project. Read [CONTRIBUTING.md](/CONTRIBUTING.md)
 
 ## License
 
-Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
+Licensed under the [Apache License, Version 2.0](LICENSE).
 
 The embedded font (Liberation Sans) is licensed separately under the SIL Open
 Font License 1.1; see `assets/fonts/LICENSE-Liberation.txt`.

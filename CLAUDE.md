@@ -9,7 +9,7 @@
 - Settled decisions (explain why before revisiting): winit 0.30 + softbuffer 0.4, CPU rendering,
   no GPU/webview/GUI toolkit; Linux always forces X11/XWayland (native Wayland cannot position
   its window); ab_glyph for text (fontdue cost +17 MB); no tray icon (GTK/D-Bus = RAM),
-  right click on the cat opens the picker. License MIT OR Apache-2.0.
+  right click on the cat opens the picker. License Apache-2.0 (see LICENSE).
 - Library crate `bineka` (src/sim is pure: no OS, no windowing) + thin binary
   (main.rs, app.rs, pet_window.rs, picker_window.rs, platform.rs).
 - Constants live only in src/config.rs and src/ui/theme.rs.
