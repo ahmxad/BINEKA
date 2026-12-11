@@ -12,10 +12,12 @@ This is only meant for testing the engine. Replace the PNGs with real artwork
 using the same layout: one horizontal strip of square frames, the cat facing
 right, RGBA 8-bit.
 
-Usage: python3 tools/make_placeholder_sprite.py
+Usage: python3 tools/make_placeholder_sprite.py [--force]
+Existing files are kept; pass --force to overwrite them.
 Requires: Python 3.9+ and Pillow
 """
 
+import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -261,13 +263,31 @@ def save_sheet(path: Path, palette: Palette, poses: list[Pose]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Generates placeholder sprite sheets.")
+    parser.add_argument("--force", action="store_true", help="overwrite existing files")
+    force: bool = parser.parse_args().force
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    skipped: list[str] = []
     for cat_id, (palette, reaction) in CATS.items():
-        save_sheet(OUTPUT_DIR / f"{cat_id}_walk.png", palette, WALK_POSES)
-        save_sheet(OUTPUT_DIR / f"{cat_id}_idle.png", palette, IDLE_POSES)
-        save_sheet(OUTPUT_DIR / f"{cat_id}_sit.png", palette, SIT_POSES)
-        save_sheet(OUTPUT_DIR / f"{cat_id}_sleep.png", palette, SLEEP_POSES)
-        save_sheet(OUTPUT_DIR / f"{cat_id}_react.png", palette, REACTIONS[reaction])
+        sheets = {
+            "walk": WALK_POSES,
+            "idle": IDLE_POSES,
+            "sit": SIT_POSES,
+            "sleep": SLEEP_POSES,
+            "react": REACTIONS[reaction],
+        }
+        for state, poses in sheets.items():
+            path = OUTPUT_DIR / f"{cat_id}_{state}.png"
+            if path.exists() and not force:
+                skipped.append(path.name)
+            else:
+                save_sheet(path, palette, poses)
+
+    if skipped:
+        print(f"Skipped {len(skipped)} existing files (use --force to overwrite):")
+        for name in skipped:
+            print(f"  {name}")
 
 
 if __name__ == "__main__":
