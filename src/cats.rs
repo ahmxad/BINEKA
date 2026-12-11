@@ -222,6 +222,13 @@ mod tests {
     }
 
     #[test]
+    fn no_walk_frame_is_shorter_than_the_walk_tick() {
+        for cat in &CATALOG {
+            assert!(cat.walk_frame >= crate::config::WALK_TICK, "{}", cat.id);
+        }
+    }
+
+    #[test]
     fn the_cats_really_differ_in_speed_and_reaction() {
         let mango = find("mango").unwrap();
         let shadow = find("shadow").unwrap();

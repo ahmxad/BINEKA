@@ -46,6 +46,11 @@ impl PickerWindow {
         self.window.id()
     }
 
+    /// Whether the window is currently shown.
+    pub fn is_visible(&self) -> bool {
+        self.ui.is_some()
+    }
+
     /// Shows the window again after it was hidden.
     pub fn show(&mut self) {
         if self.ui.is_none() {

@@ -3,7 +3,7 @@
 //! This module contains no cat behaviour and no drawing code; it only decides
 //! which window handles which event and what happens after a user action.
 
-use bineka::config::TICK;
+use bineka::config::{TICK, WALK_TICK};
 use bineka::ui::Action;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -31,8 +31,12 @@ impl App {
         }
     }
 
-    /// The time until the next tick: short while the cat walks.
+    /// The time until the next tick: short while the cat walks or the picker
+    /// shows its walking cats.
     fn tick_interval(&self) -> Duration {
+        if self.picker.as_ref().is_some_and(PickerWindow::is_visible) {
+            return WALK_TICK;
+        }
         match &self.pet {
             Some(pet) => pet.tick_interval(),
             None => TICK,
