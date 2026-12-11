@@ -133,7 +133,7 @@ pub static CATALOG: [CatProfile; 3] = [
         tagline: "Fast and playful",
         description: &["Never sits still and always", "has somewhere to be."],
         speed: 110.0,
-        walk_frame: Duration::from_millis(110),
+        walk_frame: Duration::from_millis(64),
         personality: Personality {
             walk: 10,
             idle: 3,
