@@ -221,7 +221,7 @@ mod tests {
     }
 
     fn fresh() -> PickerState {
-        PickerState::new(catalog(), 4, 4, W as f32, H as f32)
+        PickerState::new(catalog(), &[4, 4, 4], 4, W as f32, H as f32)
     }
 
     #[test]

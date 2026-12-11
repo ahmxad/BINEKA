@@ -155,7 +155,7 @@ mod tests {
     use proptest::prelude::*;
 
     #[test]
-    fn every_cat_has_four_full_frames_per_animation() {
+    fn every_cat_has_full_frames_for_every_animation() {
         for cat in catalog() {
             let sprites = load_sprites(cat.id).expect("catalog cat has sprites");
             for animation in [
@@ -165,7 +165,7 @@ mod tests {
                 &sprites.sleep,
                 &sprites.react,
             ] {
-                assert_eq!(animation.len(), 4, "{}", cat.id);
+                assert!(animation.len() >= 4, "{}", cat.id);
                 for frame in animation {
                     assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
                 }
