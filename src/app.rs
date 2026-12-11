@@ -88,7 +88,11 @@ impl ApplicationHandler for App {
         if self.picker.as_ref().is_some_and(|picker| picker.id() == id) {
             self.handle_picker_event(event_loop, event);
         } else if self.pet.as_ref().is_some_and(|pet| pet.id() == id) {
-            self.handle_pet_event(&event);
+            if matches!(event, WindowEvent::CloseRequested) {
+                event_loop.exit();
+            } else {
+                self.handle_pet_event(&event);
+            }
         }
     }
 
