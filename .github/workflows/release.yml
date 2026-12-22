@@ -85,7 +85,9 @@ jobs:
 
   macos:
     name: macOS (Apple silicon and Intel)
-    runs-on: macos-latest
+    # Builds for both processors. The Apple silicon machines of `latest` were
+    # not available when this was set up.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
