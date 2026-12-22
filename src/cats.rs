@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use crate::config::{IDLE_FRAME, SIT_FRAME, SLEEP_FRAME};
+use crate::config::{IDLE_FRAME, PLAY_FRAME, SIT_FRAME, SLEEP_FRAME, STRETCH_FRAME};
 use crate::sim::{Activity, Personality};
 
 /// Walking speed (pixels per second) below which a cat counts as slow.
@@ -121,6 +121,8 @@ impl CatProfile {
             Activity::Idle => IDLE_FRAME,
             Activity::Sit => SIT_FRAME,
             Activity::Sleep => SLEEP_FRAME,
+            Activity::Play => PLAY_FRAME,
+            Activity::Stretch => STRETCH_FRAME,
         }
     }
 }
@@ -139,6 +141,8 @@ pub static CATALOG: [CatProfile; 3] = [
             idle: 3,
             sit: 2,
             sleep: 1,
+            play: 0,
+            stretch: 0,
         },
         reaction: Reaction::Hop,
     },
@@ -154,6 +158,8 @@ pub static CATALOG: [CatProfile; 3] = [
             idle: 2,
             sit: 5,
             sleep: 8,
+            play: 0,
+            stretch: 0,
         },
         reaction: Reaction::Puff,
     },
@@ -169,6 +175,8 @@ pub static CATALOG: [CatProfile; 3] = [
             idle: 3,
             sit: 4,
             sleep: 3,
+            play: 0,
+            stretch: 0,
         },
         reaction: Reaction::Purr,
     },

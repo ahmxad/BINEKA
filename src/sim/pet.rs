@@ -27,7 +27,7 @@ pub struct PetUpdate {
 /// use bineka::sim::{Activity, Personality, Pet, Rect, Rng};
 ///
 /// let screen = Rect::new(0.0, 0.0, 1366.0, 768.0);
-/// let personality = Personality { walk: 5, idle: 2, sit: 3, sleep: 1 };
+/// let personality = Personality { walk: 5, idle: 2, sit: 3, sleep: 1, play: 0, stretch: 0 };
 /// let mut pet = Pet::new(64.0, 60.0, personality, Rng::new(1));
 /// assert_eq!(pet.activity(), Activity::Walk);
 ///
@@ -79,6 +79,17 @@ impl Pet {
         self.behavior.wake_up(&mut self.rng)
     }
 
+    /// The user picks the pet up: whatever it was doing, it sits afterwards.
+    pub fn pick_up(&mut self) {
+        self.behavior.sit_down(&mut self.rng);
+    }
+
+    /// Puts the pet at `(x, y)`. It stays there; the next [`tick`](Self::tick)
+    /// pulls it back if that is outside the area.
+    pub fn place(&mut self, x: f32, y: f32) {
+        self.body.place(x, y);
+    }
+
     /// Moves the pet forward by `dt`: decides what it does, and walks it
     /// along the floor of `area` when it is walking.
     pub fn tick(&mut self, dt: Duration, area: Rect, floor_margin: f32) -> PetUpdate {
@@ -125,6 +136,8 @@ mod tests {
         idle: 3,
         sit: 3,
         sleep: 3,
+        play: 0,
+        stretch: 0,
     };
 
     fn pet(seed: u64) -> Pet {
@@ -180,6 +193,20 @@ mod tests {
         assert!(p.wake_up());
         assert_eq!(p.activity(), Activity::Sit);
         assert!(!p.wake_up());
+    }
+
+    #[test]
+    fn a_pet_that_was_carried_sits_where_it_was_put() {
+        let mut p = pet(11);
+        while p.activity() != Activity::Sleep {
+            p.tick(TICK, SCREEN, 48.0);
+        }
+        p.pick_up();
+        p.place(300.0, 200.0);
+        let update = p.tick(Duration::ZERO, SCREEN, 48.0);
+        assert!(!update.moved);
+        assert_eq!((p.x(), p.y()), (300.0, 200.0));
+        assert_eq!(p.activity(), Activity::Sit);
     }
 
     #[test]

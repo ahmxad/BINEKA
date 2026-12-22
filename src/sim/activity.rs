@@ -19,15 +19,21 @@ pub enum Activity {
     Sit,
     /// Curled up asleep.
     Sleep,
+    /// Batting at something with a paw.
+    Play,
+    /// Having a good stretch.
+    Stretch,
 }
 
 impl Activity {
     /// Every activity.
-    pub const ALL: [Activity; 4] = [
+    pub const ALL: [Activity; 6] = [
         Activity::Walk,
         Activity::Idle,
         Activity::Sit,
         Activity::Sleep,
+        Activity::Play,
+        Activity::Stretch,
     ];
 
     /// The activities a cat may switch to after this one.
@@ -38,9 +44,20 @@ impl Activity {
     pub const fn successors(self) -> &'static [Activity] {
         match self {
             Activity::Walk => &[Activity::Idle, Activity::Sit],
-            Activity::Idle => &[Activity::Walk, Activity::Sit],
-            Activity::Sit => &[Activity::Walk, Activity::Idle, Activity::Sleep],
-            Activity::Sleep => &[Activity::Sit, Activity::Idle],
+            Activity::Idle => &[
+                Activity::Walk,
+                Activity::Sit,
+                Activity::Play,
+                Activity::Stretch,
+            ],
+            Activity::Sit => &[
+                Activity::Walk,
+                Activity::Idle,
+                Activity::Sleep,
+                Activity::Play,
+            ],
+            Activity::Sleep => &[Activity::Sit, Activity::Idle, Activity::Stretch],
+            Activity::Play | Activity::Stretch => &[Activity::Idle, Activity::Sit],
         }
     }
 
@@ -51,6 +68,8 @@ impl Activity {
             Activity::Idle => "Idle",
             Activity::Sit => "Sit",
             Activity::Sleep => "Sleep",
+            Activity::Play => "Play",
+            Activity::Stretch => "Stretch",
         }
     }
 }

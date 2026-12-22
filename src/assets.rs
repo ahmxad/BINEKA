@@ -8,28 +8,50 @@ use crate::sim::Activity;
 
 /// The sprite sheets of one cat, as embedded PNG files.
 struct Sheets {
-    walk: &'static [u8],
+    /// `None` for a cat that never walks.
+    walk: Option<&'static [u8]>,
     idle: &'static [u8],
     sit: &'static [u8],
     sleep: &'static [u8],
     react: &'static [u8],
+    /// `None` for a cat that never plays.
+    play: Option<&'static [u8]>,
+    /// `None` for a cat that never stretches.
+    stretch: Option<&'static [u8]>,
 }
 
 macro_rules! sheets {
-    ($id:literal) => {
+    ($id:literal, $walk:expr, $play:expr, $stretch:expr) => {
         Sheets {
-            walk: include_bytes!(concat!("../assets/cats/", $id, "_walk.png")),
+            walk: $walk,
             idle: include_bytes!(concat!("../assets/cats/", $id, "_idle.png")),
             sit: include_bytes!(concat!("../assets/cats/", $id, "_sit.png")),
             sleep: include_bytes!(concat!("../assets/cats/", $id, "_sleep.png")),
             react: include_bytes!(concat!("../assets/cats/", $id, "_react.png")),
+            play: $play,
+            stretch: $stretch,
         }
     };
 }
 
-static MANGO: Sheets = sheets!("mango");
-static SHADOW: Sheets = sheets!("shadow");
-static SNOW: Sheets = sheets!("snow");
+static MANGO: Sheets = sheets!(
+    "mango",
+    Some(include_bytes!("../assets/cats/mango_walk.png")),
+    None,
+    None
+);
+static SHADOW: Sheets = sheets!(
+    "shadow",
+    Some(include_bytes!("../assets/cats/shadow_walk.png")),
+    None,
+    None
+);
+static SNOW: Sheets = sheets!(
+    "snow",
+    Some(include_bytes!("../assets/cats/snow_walk.png")),
+    None,
+    None
+);
 
 /// One sprite frame: `SPRITE_SIZE * SPRITE_SIZE` pixels in premultiplied
 /// `0xAARRGGBB` format, stored row by row.
@@ -38,7 +60,7 @@ pub type Frame = Vec<u32>;
 /// The decoded animations of one cat.
 #[derive(Debug, Clone)]
 pub struct CatSprites {
-    /// Frames of the walk cycle.
+    /// Frames of the walk cycle. Empty for a cat that never walks.
     pub walk: Vec<Frame>,
     /// Frames of standing still.
     pub idle: Vec<Frame>,
@@ -48,6 +70,10 @@ pub struct CatSprites {
     pub sleep: Vec<Frame>,
     /// Frames of the reaction played when the cat is clicked.
     pub react: Vec<Frame>,
+    /// Frames of batting with a paw. Empty for a cat that never plays.
+    pub play: Vec<Frame>,
+    /// Frames of one stretch. Empty for a cat that never stretches.
+    pub stretch: Vec<Frame>,
 }
 
 impl CatSprites {
@@ -66,6 +92,8 @@ impl CatSprites {
             Activity::Idle => &self.idle,
             Activity::Sit => &self.sit,
             Activity::Sleep => &self.sleep,
+            Activity::Play => &self.play,
+            Activity::Stretch => &self.stretch,
         }
     }
 }
@@ -88,8 +116,8 @@ impl CatSprites {
 /// let sprites = assets::load_sprites("mango").expect("mango is built in");
 /// let side = SPRITE_SIZE as usize;
 ///
-/// assert!(!sprites.walk.is_empty() && !sprites.react.is_empty());
-/// assert!(sprites.walk.iter().all(|frame| frame.len() == side * side));
+/// assert!(!sprites.idle.is_empty() && !sprites.react.is_empty());
+/// assert!(sprites.idle.iter().all(|frame| frame.len() == side * side));
 /// assert!(assets::load_sprites("no-such-cat").is_none());
 /// ```
 pub fn load_sprites(cat_id: &str) -> Option<CatSprites> {
@@ -100,12 +128,15 @@ pub fn load_sprites(cat_id: &str) -> Option<CatSprites> {
         _ => return None,
     };
     let size = SPRITE_SIZE as usize;
+    let optional = |sheet: Option<&[u8]>| sheet.map_or_else(Vec::new, |s| decode_strip(s, size));
     Some(CatSprites {
-        walk: decode_strip(sheets.walk, size),
+        walk: optional(sheets.walk),
         idle: decode_strip(sheets.idle, size),
         sit: decode_strip(sheets.sit, size),
         sleep: decode_strip(sheets.sleep, size),
         react: decode_strip(sheets.react, size),
+        play: optional(sheets.play),
+        stretch: optional(sheets.stretch),
     })
 }
 
@@ -152,23 +183,36 @@ fn premultiply(r: u8, g: u8, b: u8, a: u8) -> u32 {
 mod tests {
     use super::*;
     use crate::cats::catalog;
+    use crate::config::STRETCH_FRAMES;
     use proptest::prelude::*;
 
     #[test]
     fn every_cat_has_full_frames_for_every_animation() {
         for cat in catalog() {
             let sprites = load_sprites(cat.id).expect("catalog cat has sprites");
-            for animation in [
-                &sprites.walk,
-                &sprites.idle,
-                &sprites.sit,
-                &sprites.sleep,
-                &sprites.react,
-            ] {
-                assert!(animation.len() >= 4, "{}", cat.id);
+            for activity in Activity::ALL {
+                let frames = sprites.frames(activity).len();
+                if cat.personality.weight(activity) > 0 {
+                    assert!(frames >= 4, "{} {activity:?}", cat.id);
+                } else {
+                    assert_eq!(frames, 0, "{} {activity:?}", cat.id);
+                }
+            }
+            assert!(sprites.react.len() >= 4, "{}", cat.id);
+            for animation in Activity::ALL.map(|a| sprites.frames(a)) {
                 for frame in animation {
                     assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_stretch_plays_exactly_once() {
+        for cat in catalog() {
+            if cat.personality.weight(Activity::Stretch) > 0 {
+                let sprites = load_sprites(cat.id).unwrap();
+                assert_eq!(sprites.stretch.len(), STRETCH_FRAMES, "{}", cat.id);
             }
         }
     }
@@ -190,7 +234,7 @@ mod tests {
 
     #[test]
     fn frames_have_both_transparent_and_solid_pixels() {
-        let frame = &load_sprites("mango").unwrap().walk[0];
+        let frame = &load_sprites("mango").unwrap().idle[0];
         assert!(frame.iter().any(|p| p >> 24 == 0));
         assert!(frame.iter().any(|p| p >> 24 == 0xFF));
     }
@@ -205,7 +249,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "sheet height")]
     fn rejects_a_sheet_with_the_wrong_height() {
-        let _ = decode_strip(MANGO.walk, 32);
+        let _ = decode_strip(MANGO.idle, 32);
     }
 
     proptest! {

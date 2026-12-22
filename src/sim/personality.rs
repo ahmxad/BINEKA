@@ -39,7 +39,7 @@ impl Tendency {
 /// ```
 /// use bineka::sim::{Activity, Personality, Tendency};
 ///
-/// let lazy = Personality { walk: 2, idle: 2, sit: 5, sleep: 8 };
+/// let lazy = Personality { walk: 2, idle: 2, sit: 5, sleep: 8, play: 0, stretch: 0 };
 /// assert_eq!(lazy.tendency(Activity::Sleep), Tendency::Often);
 /// assert_eq!(lazy.tendency(Activity::Walk), Tendency::Rarely);
 /// ```
@@ -53,6 +53,10 @@ pub struct Personality {
     pub sit: u16,
     /// How much the cat likes to sleep.
     pub sleep: u16,
+    /// How much the cat likes to play.
+    pub play: u16,
+    /// How much the cat likes to stretch.
+    pub stretch: u16,
 }
 
 impl Personality {
@@ -63,6 +67,8 @@ impl Personality {
             Activity::Idle => self.idle,
             Activity::Sit => self.sit,
             Activity::Sleep => self.sleep,
+            Activity::Play => self.play,
+            Activity::Stretch => self.stretch,
         }
     }
 
@@ -99,6 +105,8 @@ mod tests {
             idle: 2,
             sit: 3,
             sleep: 4,
+            play: 0,
+            stretch: 0,
         };
         assert_eq!(p.weight(Activity::Walk), 1);
         assert_eq!(p.weight(Activity::Idle), 2);
@@ -113,6 +121,8 @@ mod tests {
             idle: 0,
             sit: 0,
             sleep: 0,
+            play: 0,
+            stretch: 0,
         };
         for a in Activity::ALL {
             assert_eq!(p.tendency(a), Tendency::Sometimes);
@@ -126,6 +136,8 @@ mod tests {
             idle: 1,
             sit: 1,
             sleep: 1,
+            play: 0,
+            stretch: 0,
         };
         assert_eq!(p.tendency(Activity::Walk), Tendency::Often);
         assert_eq!(p.tendency(Activity::Sleep), Tendency::Rarely);
@@ -138,8 +150,8 @@ mod tests {
             sleep_a in 0u16..1000, sleep_b in 0u16..1000,
         ) {
             let (low, high) = if sleep_a <= sleep_b { (sleep_a, sleep_b) } else { (sleep_b, sleep_a) };
-            let a = Personality { walk, idle, sit, sleep: low };
-            let b = Personality { walk, idle, sit, sleep: high };
+            let a = Personality { walk, idle, sit, sleep: low, play: 0, stretch: 0 };
+            let b = Personality { walk, idle, sit, sleep: high, play: 0, stretch: 0 };
             prop_assert!(a.tendency(Activity::Sleep) <= b.tendency(Activity::Sleep));
         }
     }

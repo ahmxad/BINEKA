@@ -46,6 +46,10 @@ fn every_cat_does_every_activity_during_an_hour() {
     for profile in catalog() {
         let spent = time_budget(profile, 7);
         for activity in Activity::ALL {
+            if profile.personality.weight(activity) == 0 {
+                assert_eq!(spent.get(&activity), None, "{}", profile.name);
+                continue;
+            }
             assert!(
                 spent.get(&activity).copied().unwrap_or(0) > 0,
                 "{} never did {activity:?}",

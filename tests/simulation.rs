@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use bineka::assets;
 use bineka::cats::{catalog, CatProfile};
-use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK};
+use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_TICK};
 use bineka::sim::{Activity, Animation, Pet, Rect, Rng};
 
 const SCREEN: Rect = Rect {
@@ -89,12 +89,21 @@ fn every_animation_of_every_cat_shows_all_of_its_frames() {
         let sprites = assets::load_sprites(profile.id).unwrap();
 
         for activity in Activity::ALL {
+            if profile.personality.weight(activity) == 0 {
+                continue;
+            }
             let frames = sprites.frames(activity).len();
             let mut animation = Animation::new(frames, profile.frame_duration(activity));
             let mut seen = HashSet::new();
 
+            // The same tick the application uses for this activity.
+            let tick = if activity == Activity::Walk {
+                WALK_TICK
+            } else {
+                TICK
+            };
             for _ in 0..ticks_in(60) {
-                animation.advance(TICK);
+                animation.advance(tick);
                 seen.insert(animation.current_frame());
             }
             assert_eq!(seen.len(), frames, "{} {activity:?}", profile.name);

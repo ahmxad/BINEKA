@@ -31,6 +31,8 @@ fn bench_pet_tick(c: &mut Criterion) {
         idle: 3,
         sit: 4,
         sleep: 3,
+        play: 0,
+        stretch: 0,
     };
     let mut pet = Pet::new(SPRITE_SIZE as f32, WALK_SPEED, personality, Rng::new(1));
 
@@ -45,6 +47,8 @@ fn bench_behavior_advance(c: &mut Criterion) {
         idle: 3,
         sit: 4,
         sleep: 3,
+        play: 0,
+        stretch: 0,
     };
     let mut rng = Rng::new(1);
     let mut behavior = Behavior::new(personality, &mut rng);
@@ -64,7 +68,7 @@ fn bench_animation_advance(c: &mut Criterion) {
 }
 
 fn bench_draw_frame(c: &mut Criterion) {
-    let frame = assets::load_sprites("mango").unwrap().walk.remove(0);
+    let frame = assets::load_sprites("mango").unwrap().idle.remove(0);
     let mut buffer = vec![0u32; SIDE * SIDE];
 
     c.bench_function("draw_frame_64x64", |b| {

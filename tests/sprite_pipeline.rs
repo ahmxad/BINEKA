@@ -17,6 +17,8 @@ fn all_animations() -> Vec<(String, Vec<Vec<u32>>)> {
                 sit,
                 sleep,
                 react,
+                play,
+                stretch,
             } = assets::load_sprites(profile.id).unwrap();
             [
                 (format!("{} walk", profile.name), walk),
@@ -24,6 +26,8 @@ fn all_animations() -> Vec<(String, Vec<Vec<u32>>)> {
                 (format!("{} sit", profile.name), sit),
                 (format!("{} sleep", profile.name), sleep),
                 (format!("{} react", profile.name), react),
+                (format!("{} play", profile.name), play),
+                (format!("{} stretch", profile.name), stretch),
             ]
         })
         .collect()
@@ -58,7 +62,7 @@ fn all_sprite_sheets_are_premultiplied() {
 fn the_cats_look_different_from_each_other() {
     let frames: Vec<Vec<u32>> = catalog()
         .iter()
-        .map(|profile| assets::load_sprites(profile.id).unwrap().walk.remove(0))
+        .map(|profile| assets::load_sprites(profile.id).unwrap().idle.remove(0))
         .collect();
     assert_ne!(frames[0], frames[1]);
     assert_ne!(frames[1], frames[2]);
@@ -85,14 +89,15 @@ fn the_animations_of_one_cat_look_different_from_each_other() {
 }
 
 #[test]
-fn every_activity_has_sprites_for_every_cat() {
+fn every_activity_a_cat_does_has_sprites() {
     use bineka::sim::Activity;
 
     for profile in catalog() {
         let sprites = assets::load_sprites(profile.id).unwrap();
         for activity in Activity::ALL {
-            assert!(
-                !sprites.frames(activity).is_empty(),
+            assert_eq!(
+                sprites.frames(activity).is_empty(),
+                profile.personality.weight(activity) == 0,
                 "{} {activity:?}",
                 profile.name
             );

@@ -58,3 +58,15 @@ pub const LANDING_FRAMES: usize = 4;
 
 /// How long one frame stays on screen while a cat is held.
 pub const HELD_FRAME: Duration = Duration::from_millis(300);
+
+/// How long one frame of the playing animation stays on screen.
+pub const PLAY_FRAME: Duration = Duration::from_millis(200);
+
+/// Number of frames that show a stretch.
+pub const STRETCH_FRAMES: usize = 6;
+
+/// How long one frame of the stretching animation stays on screen.
+pub const STRETCH_FRAME: Duration = Duration::from_millis(300);
+
+/// How long a stretch takes from beginning to end.
+pub const STRETCH_TIME: Duration = STRETCH_FRAME.saturating_mul(STRETCH_FRAMES as u32);
