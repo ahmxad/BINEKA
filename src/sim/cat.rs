@@ -26,6 +26,8 @@ pub struct Cat {
     pub x: f32,
     /// Top edge of the cat's bounding box.
     pub y: f32,
+    /// Where the cat was put down. `None` keeps it on the floor.
+    placed_y: Option<f32>,
     size: f32,
     speed: f32,
     /// `+1.0` faces right, `-1.0` faces left.
@@ -39,6 +41,7 @@ impl Cat {
         Self {
             x: 0.0,
             y: 0.0,
+            placed_y: None,
             size,
             speed,
             direction: 1.0,
@@ -67,11 +70,22 @@ impl Cat {
         }
     }
 
-    /// Stands still on the floor of `area`. The cat is only moved if it
+    /// Puts the cat at `(x, y)`, where it stays instead of on the floor.
+    pub fn place(&mut self, x: f32, y: f32) {
+        self.x = x;
+        self.y = y;
+        self.placed_y = Some(y);
+    }
+
+    /// Stands still on the floor of `area`, or at the height where the cat was
+    /// [placed](Self::place). The cat is only moved if it
     /// would otherwise be outside the area (for example after the screen
     /// became smaller).
     pub fn stand(&mut self, area: Rect, floor_margin: f32) {
-        self.y = area.bottom() - self.size - floor_margin;
+        self.y = match self.placed_y {
+            Some(y) => y.clamp(area.y, (area.bottom() - self.size).max(area.y)),
+            None => area.bottom() - self.size - floor_margin,
+        };
         let (min_x, max_x) = self.horizontal_range(area);
         self.x = self.x.clamp(min_x, max_x);
     }
@@ -157,6 +171,14 @@ mod tests {
     }
 
     #[test]
+    fn a_placed_cat_stays_where_it_was_put() {
+        let mut cat = Cat::new(20.0, 50.0);
+        cat.place(60.0, 30.0);
+        cat.stand(AREA, 5.0);
+        assert_eq!((cat.x, cat.y), (60.0, 30.0));
+    }
+
+    #[test]
     fn turning_around_flips_the_direction_and_back() {
         let mut cat = Cat::new(20.0, 50.0);
         assert!(cat.facing_right());
@@ -178,6 +200,20 @@ mod tests {
     }
 
     proptest! {
+        #[test]
+        fn a_placed_cat_always_ends_up_inside_the_area(
+            x in -5000.0f32..5000.0, y in -5000.0f32..5000.0,
+            area_x in -2000.0f32..2000.0, area_y in -2000.0f32..2000.0,
+            width in 64.0f32..4000.0, height in 64.0f32..3000.0,
+        ) {
+            let area = Rect::new(area_x, area_y, width, height);
+            let mut cat = Cat::new(64.0, 0.0);
+            cat.place(x, y);
+            cat.stand(area, 48.0);
+            prop_assert!(cat.x >= area.x && cat.x <= (area.right() - 64.0).max(area.x));
+            prop_assert!(cat.y >= area.y && cat.y <= (area.bottom() - 64.0).max(area.y));
+        }
+
         #[test]
         fn never_leaves_the_walk_area_whatever_it_does(
             area_x in -2000.0f32..2000.0,

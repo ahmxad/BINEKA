@@ -6,6 +6,7 @@
 mod activity;
 mod animation;
 mod behavior;
+mod carry;
 mod cat;
 mod geometry;
 mod interval;
@@ -17,6 +18,7 @@ mod rng;
 pub use activity::Activity;
 pub use animation::Animation;
 pub use behavior::{Behavior, DurationRange, Timings};
+pub use carry::Carry;
 pub use cat::Cat;
 pub use geometry::Rect;
 pub use interval::Interval;

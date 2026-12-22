@@ -18,8 +18,8 @@ pub const FLOOR_MARGIN: f32 = 48.0;
 /// A low tick rate keeps CPU usage close to zero.
 pub const TICK: Duration = Duration::from_millis(80);
 
-/// Interval between simulation ticks while the cat is walking or the picker is
-/// open (about 60 frames per second).
+/// Interval between simulation ticks while the cat is walking, reacting or
+/// carried, or the picker is open (about 60 frames per second).
 ///
 /// Moving the window more often makes the walk look smooth. The slower
 /// `TICK` is used for everything else.
@@ -46,3 +46,15 @@ pub const PICKER_SIZE: (u32, u32) = (520, 640);
 
 /// How long one frame of a click reaction animation stays on screen.
 pub const REACTION_FRAME: Duration = Duration::from_millis(110);
+
+/// Number of frames that show a cat being picked up.
+pub const LIFT_FRAMES: usize = 2;
+
+/// Number of frames that repeat while a cat is held.
+pub const HELD_FRAMES: usize = 3;
+
+/// Number of frames that show a cat being put down.
+pub const LANDING_FRAMES: usize = 4;
+
+/// How long one frame stays on screen while a cat is held.
+pub const HELD_FRAME: Duration = Duration::from_millis(300);
