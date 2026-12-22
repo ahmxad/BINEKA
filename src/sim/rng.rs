@@ -55,11 +55,6 @@ impl Rng {
         ((u64::from(self.next_u32()) * u64::from(bound)) >> 32) as u32
     }
 
-    /// Returns `true` or `false` with equal probability.
-    pub fn coin_flip(&mut self) -> bool {
-        self.next_u32() >> 31 == 1
-    }
-
     /// Returns a duration between `min` and `max` (both inclusive of the
     /// range, evenly spread).
     ///
@@ -127,13 +122,6 @@ mod tests {
                 "uneven buckets: {counts:?}"
             );
         }
-    }
-
-    #[test]
-    fn coin_flips_are_roughly_fair() {
-        let mut r = Rng::new(99);
-        let heads = (0..10_000).filter(|_| r.coin_flip()).count();
-        assert!((4_500..5_500).contains(&heads), "heads: {heads}");
     }
 
     #[test]

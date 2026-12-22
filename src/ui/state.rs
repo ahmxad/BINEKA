@@ -7,9 +7,9 @@
 use std::time::Duration;
 
 use super::layout::{Layout, Target};
-use crate::cats::CatProfile;
-use crate::config::REACTION_FRAME;
-use crate::sim::{Animation, Playback};
+use crate::cats::{frame_duration, CatProfile};
+use crate::config::CARRY_FRAME;
+use crate::sim::{Activity, Animation, Playback};
 
 /// What the window should do after a click.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,11 +88,10 @@ impl PickerState {
             profiles.len(),
             "one reaction frame count per cat"
         );
-        let cards = profiles
+        let cards = preview_frames
             .iter()
-            .zip(preview_frames)
-            .map(|(profile, &frames)| CardAnimation {
-                preview: Animation::new(frames, profile.frame_duration(profile.preview_activity())),
+            .map(|&frames| CardAnimation {
+                preview: Animation::new(frames, frame_duration(Activity::Idle)),
                 reaction: None,
             })
             .collect();
@@ -163,7 +162,7 @@ impl PickerState {
             Some(Target::Cat(index)) => {
                 self.expanded = Some(index);
                 self.cards[index].reaction =
-                    Some(Playback::new(self.react_frames[index], REACTION_FRAME));
+                    Some(Playback::new(self.react_frames[index], CARRY_FRAME));
                 Action::None
             }
             Some(Target::Card(index)) => {
@@ -349,7 +348,7 @@ mod tests {
         let mut seen = 0;
         while let Some(frame) = s.reaction_frame(1) {
             seen = seen.max(frame + 1);
-            s.tick(REACTION_FRAME);
+            s.tick(CARRY_FRAME);
         }
         assert_eq!(seen, 2);
     }

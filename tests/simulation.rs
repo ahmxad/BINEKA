@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use bineka::assets;
-use bineka::cats::{catalog, CatProfile};
-use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK, WALK_TICK};
+use bineka::cats::{catalog, frame_duration, CatProfile};
+use bineka::config::{FLOOR_MARGIN, SPRITE_SIZE, TICK};
 use bineka::sim::{Activity, Animation, Pet, Rect, Rng};
 
 const SCREEN: Rect = Rect {
@@ -21,12 +21,7 @@ fn ticks_in(seconds: u64) -> u64 {
 }
 
 fn pet_for(profile: &CatProfile, seed: u64) -> Pet {
-    Pet::new(
-        SPRITE_SIZE as f32,
-        profile.speed,
-        profile.personality,
-        Rng::new(seed),
-    )
+    Pet::new(SPRITE_SIZE as f32, profile.personality, Rng::new(seed))
 }
 
 #[test]
@@ -93,17 +88,11 @@ fn every_animation_of_every_cat_shows_all_of_its_frames() {
                 continue;
             }
             let frames = sprites.frames(activity).len();
-            let mut animation = Animation::new(frames, profile.frame_duration(activity));
+            let mut animation = Animation::new(frames, frame_duration(activity));
             let mut seen = HashSet::new();
 
-            // The same tick the application uses for this activity.
-            let tick = if activity == Activity::Walk {
-                WALK_TICK
-            } else {
-                TICK
-            };
             for _ in 0..ticks_in(60) {
-                animation.advance(tick);
+                animation.advance(TICK);
                 seen.insert(animation.current_frame());
             }
             assert_eq!(seen.len(), frames, "{} {activity:?}", profile.name);

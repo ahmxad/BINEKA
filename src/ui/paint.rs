@@ -107,8 +107,8 @@ fn paint_card(
 
     // The cat: its reaction while reacting, otherwise its preview.
     let frame = match state.reaction_frame(view.index) {
-        Some(frame) => &view.sprites.react[frame],
-        None => &view.sprites.frames(profile.preview_activity())[state.preview_frame(view.index)],
+        Some(frame) => &view.sprites.carry[frame],
+        None => &view.sprites.idle[state.preview_frame(view.index)],
     };
     canvas.blit_over(
         card.sprite.x as i32,
@@ -145,21 +145,11 @@ fn paint_card(
         canvas.fill_rect(divider, CARD_BORDER);
 
         let x = info.x + PADDING + 4.0;
-        let naps = profile.personality.tendency(Activity::Sleep).label();
-        let (heading, habits) = if profile.walks() {
-            let walks = profile.personality.tendency(Activity::Walk).label();
-            (
-                format!("Speed: {}", profile.speed_class().label()),
-                format!("Walks: {walks}   Naps: {naps}"),
-            )
-        } else {
-            ("Stays put".to_string(), format!("Naps: {naps}"))
-        };
         text.draw(
             canvas,
             x,
             info.y + 14.0,
-            &heading,
+            "Stays put",
             TextStyle::bold(16),
             TEXT,
         );
@@ -167,20 +157,20 @@ fn paint_card(
             let y = info.y + 38.0 + 20.0 * i as f32;
             text.draw(canvas, x, y, line, TextStyle::regular(15), TEXT);
         }
+        let naps = profile.personality.tendency(Activity::Sleep).label();
         text.draw(
             canvas,
             x,
             info.y + 84.0,
-            &habits,
+            &format!("Naps: {naps}"),
             TextStyle::regular(15),
             TEXT,
         );
-        let reaction = format!("When clicked: {}", profile.reaction.description());
         text.draw(
             canvas,
             x,
             info.y + 106.0,
-            &reaction,
+            "When clicked: Can be carried",
             TextStyle::regular(15),
             TEXT_MUTED,
         );

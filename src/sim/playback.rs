@@ -3,7 +3,7 @@ use std::time::Duration;
 /// A one-shot animation: plays its frames once, then stays on the last frame
 /// and reports that it is finished.
 ///
-/// Used for short reactions such as the cat hopping when it is clicked.
+/// Used for short moments such as the cat landing when it is put down.
 ///
 /// # Examples
 ///
@@ -11,17 +11,17 @@ use std::time::Duration;
 /// use std::time::Duration;
 /// use bineka::sim::Playback;
 ///
-/// let mut hop = Playback::new(3, Duration::from_millis(100));
-/// assert_eq!(hop.current_frame(), 0);
-/// assert!(!hop.is_finished());
+/// let mut landing = Playback::new(3, Duration::from_millis(100));
+/// assert_eq!(landing.current_frame(), 0);
+/// assert!(!landing.is_finished());
 ///
-/// hop.advance(Duration::from_millis(250));
-/// assert_eq!(hop.current_frame(), 2);
-/// assert!(!hop.is_finished());
+/// landing.advance(Duration::from_millis(250));
+/// assert_eq!(landing.current_frame(), 2);
+/// assert!(!landing.is_finished());
 ///
-/// hop.advance(Duration::from_millis(100));
-/// assert!(hop.is_finished());
-/// assert_eq!(hop.current_frame(), 2); // stays on the last frame
+/// landing.advance(Duration::from_millis(100));
+/// assert!(landing.is_finished());
+/// assert_eq!(landing.current_frame(), 2); // stays on the last frame
 /// ```
 #[derive(Debug, Clone)]
 pub struct Playback {

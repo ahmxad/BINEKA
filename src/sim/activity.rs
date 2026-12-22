@@ -7,12 +7,10 @@
 ///
 /// // A cat falls asleep only after sitting down.
 /// assert!(Activity::Sit.successors().contains(&Activity::Sleep));
-/// assert!(!Activity::Walk.successors().contains(&Activity::Sleep));
+/// assert!(!Activity::Idle.successors().contains(&Activity::Sleep));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Activity {
-    /// Walking along the floor.
-    Walk,
     /// Standing still.
     Idle,
     /// Sitting down.
@@ -27,8 +25,7 @@ pub enum Activity {
 
 impl Activity {
     /// Every activity.
-    pub const ALL: [Activity; 6] = [
-        Activity::Walk,
+    pub const ALL: [Activity; 5] = [
         Activity::Idle,
         Activity::Sit,
         Activity::Sleep,
@@ -40,22 +37,11 @@ impl Activity {
     ///
     /// The list keeps behaviour natural: a cat never repeats the same
     /// activity, falls asleep only after sitting down, and wakes up into
-    /// sitting or standing, never straight into a walk.
+    /// sitting, standing or a stretch.
     pub const fn successors(self) -> &'static [Activity] {
         match self {
-            Activity::Walk => &[Activity::Idle, Activity::Sit],
-            Activity::Idle => &[
-                Activity::Walk,
-                Activity::Sit,
-                Activity::Play,
-                Activity::Stretch,
-            ],
-            Activity::Sit => &[
-                Activity::Walk,
-                Activity::Idle,
-                Activity::Sleep,
-                Activity::Play,
-            ],
+            Activity::Idle => &[Activity::Sit, Activity::Play, Activity::Stretch],
+            Activity::Sit => &[Activity::Idle, Activity::Sleep, Activity::Play],
             Activity::Sleep => &[Activity::Sit, Activity::Idle, Activity::Stretch],
             Activity::Play | Activity::Stretch => &[Activity::Idle, Activity::Sit],
         }
@@ -64,7 +50,6 @@ impl Activity {
     /// A short human readable name.
     pub const fn label(self) -> &'static str {
         match self {
-            Activity::Walk => "Walk",
             Activity::Idle => "Idle",
             Activity::Sit => "Sit",
             Activity::Sleep => "Sleep",
@@ -99,11 +84,6 @@ mod tests {
             .filter(|a| a.successors().contains(&Activity::Sleep))
             .collect();
         assert_eq!(before_sleep, vec![Activity::Sit]);
-    }
-
-    #[test]
-    fn a_waking_cat_never_walks_off_immediately() {
-        assert!(!Activity::Sleep.successors().contains(&Activity::Walk));
     }
 
     #[test]

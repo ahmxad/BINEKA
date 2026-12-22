@@ -18,12 +18,7 @@ const SCREEN: Rect = Rect {
 const HOUR_IN_TICKS: u64 = 3600 * 1000 / 80;
 
 fn pet_for(profile: &CatProfile, seed: u64) -> Pet {
-    Pet::new(
-        SPRITE_SIZE as f32,
-        profile.speed,
-        profile.personality,
-        Rng::new(seed),
-    )
+    Pet::new(SPRITE_SIZE as f32, profile.personality, Rng::new(seed))
 }
 
 /// Ticks spent in each activity during one hour.
@@ -142,14 +137,4 @@ fn the_same_seed_always_gives_the_same_life() {
 
     assert_eq!(run(42), run(42));
     assert_ne!(run(42), run(43));
-}
-
-#[test]
-fn a_sleeping_cat_can_be_woken_up() {
-    let mut sleeper = pet_for(cats::find("shadow").unwrap(), 11);
-    while sleeper.activity() != Activity::Sleep {
-        sleeper.tick(TICK, SCREEN, FLOOR_MARGIN);
-    }
-    assert!(sleeper.wake_up());
-    assert_eq!(sleeper.activity(), Activity::Sit);
 }

@@ -10,15 +10,15 @@ use std::time::Duration;
 /// use std::time::Duration;
 /// use bineka::sim::Animation;
 ///
-/// let mut walk = Animation::new(4, Duration::from_millis(100));
-/// assert_eq!(walk.current_frame(), 0);
+/// let mut idle = Animation::new(4, Duration::from_millis(100));
+/// assert_eq!(idle.current_frame(), 0);
 ///
 /// // Not enough time has passed to switch frames.
-/// assert!(!walk.advance(Duration::from_millis(60)));
+/// assert!(!idle.advance(Duration::from_millis(60)));
 ///
 /// // 60 ms + 60 ms crosses the 100 ms boundary once.
-/// assert!(walk.advance(Duration::from_millis(60)));
-/// assert_eq!(walk.current_frame(), 1);
+/// assert!(idle.advance(Duration::from_millis(60)));
+/// assert_eq!(idle.current_frame(), 1);
 /// ```
 #[derive(Debug, Clone)]
 pub struct Animation {

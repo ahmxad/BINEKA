@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::animation::Animation;
 use super::playback::Playback;
-use crate::config::{HELD_FRAME, HELD_FRAMES, LANDING_FRAMES, LIFT_FRAMES, REACTION_FRAME};
+use crate::config::{CARRY_FRAME, HELD_FRAME, HELD_FRAMES, LANDING_FRAMES, LIFT_FRAMES};
 
 #[derive(Debug, Clone)]
 enum Phase {
@@ -43,14 +43,14 @@ impl Carry {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         Self {
-            phase: Phase::Lift(Playback::new(LIFT_FRAMES, REACTION_FRAME)),
+            phase: Phase::Lift(Playback::new(LIFT_FRAMES, CARRY_FRAME)),
         }
     }
 
     /// Lets go of the cat: it lands.
     pub fn put_down(&mut self) {
         if !matches!(self.phase, Phase::Landing(_)) {
-            self.phase = Phase::Landing(Playback::new(LANDING_FRAMES, REACTION_FRAME));
+            self.phase = Phase::Landing(Playback::new(LANDING_FRAMES, CARRY_FRAME));
         }
     }
 
@@ -98,7 +98,7 @@ mod tests {
     fn plays_the_lift_then_repeats_the_held_frames() {
         let mut carry = Carry::new();
         assert_eq!(carry.current_frame(), 0);
-        carry.advance(REACTION_FRAME * LIFT_FRAMES as u32);
+        carry.advance(CARRY_FRAME * LIFT_FRAMES as u32);
 
         let mut seen = Vec::new();
         for _ in 0..HELD_FRAMES * 2 {
@@ -120,7 +120,7 @@ mod tests {
     fn putting_down_twice_does_not_restart_the_landing() {
         let mut carry = Carry::new();
         carry.put_down();
-        carry.advance(REACTION_FRAME);
+        carry.advance(CARRY_FRAME);
         let frame = carry.current_frame();
         carry.put_down();
         assert_eq!(carry.current_frame(), frame);

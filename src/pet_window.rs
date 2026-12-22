@@ -5,10 +5,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use bineka::assets::{self, CatSprites};
-use bineka::cats::{CatProfile, Reaction};
-use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE, TICK, WALK_TICK};
-use bineka::render;
-use bineka::sim::{Activity, Animation, Carry, Interval, Pet, Playback, Rect, Rng};
+use bineka::cats::{frame_duration, CatProfile};
+use bineka::config::{FLOOR_MARGIN, SMOOTH_TICK, SPRITE_SIZE, TICK};
+use bineka::sim::{Activity, Animation, Carry, Interval, Pet, Rect, Rng};
 use softbuffer::{Context, Surface};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -33,13 +32,11 @@ pub struct PetWindow {
     surface: Surface<Rc<Window>, Rc<Window>>,
     area: Rect,
     area_refresh: Interval,
-    profile: &'static CatProfile,
     pet: Pet,
     sprites: CatSprites,
     /// The activity `animation` belongs to.
     animated: Activity,
     animation: Animation,
-    reaction: Option<Playback>,
     /// Set while the cat is carried and until it has landed.
     carry: Option<Carry>,
     /// Where in the window the user holds the cat.
@@ -60,24 +57,21 @@ impl PetWindow {
 
         let pet = Pet::new(
             SPRITE_SIZE as f32,
-            profile.speed,
             profile.personality,
             Rng::new(platform::random_seed()),
         );
         let animated = pet.activity();
-        let animation = Self::animation_for(profile, &sprites, animated);
+        let animation = Self::animation_for(&sprites, animated);
 
         Self {
             window,
             surface,
             area,
             area_refresh: Interval::new(AREA_REFRESH_INTERVAL),
-            profile,
             pet,
             sprites,
             animated,
             animation,
-            reaction: None,
             carry: None,
             grip: None,
             cursor: PhysicalPosition::default(),
@@ -116,11 +110,7 @@ impl PetWindow {
                 ..
             } => match button {
                 MouseButton::Left => {
-                    if self.profile.reaction == Reaction::PickUp {
-                        self.pick_up();
-                    } else {
-                        self.poke();
-                    }
+                    self.pick_up();
                     None
                 }
                 MouseButton::Right => Some(PetEvent::OpenPicker),
@@ -131,11 +121,10 @@ impl PetWindow {
     }
 
     /// How long the application may wait before the next tick: short while
-    /// the cat walks, reacts or is carried, longer otherwise.
+    /// the cat is carried, longer otherwise.
     pub fn tick_interval(&self) -> Duration {
-        if self.reaction.is_some() || self.carry.is_some() || self.pet.activity() == Activity::Walk
-        {
-            WALK_TICK
+        if self.carry.is_some() {
+            SMOOTH_TICK
         } else {
             TICK
         }
@@ -150,13 +139,6 @@ impl PetWindow {
             redraw |= carry.advance(dt);
             if carry.is_finished() {
                 self.carry = None;
-                redraw = true;
-            }
-        } else if let Some(reaction) = &mut self.reaction {
-            // The cat stands still while it reacts.
-            redraw |= reaction.advance(dt);
-            if reaction.is_finished() {
-                self.reaction = None;
                 redraw = true;
             }
         } else {
@@ -189,7 +171,7 @@ impl PetWindow {
         ));
     }
 
-    /// The user pressed the mouse button on a cat that can be carried.
+    /// The user pressed the mouse button on the cat.
     fn pick_up(&mut self) {
         self.pet.pick_up();
         self.sync_animation();
@@ -226,40 +208,24 @@ impl PetWindow {
         self.window.request_redraw();
     }
 
-    /// The user clicked the cat: it wakes up if it was asleep, and reacts.
-    fn poke(&mut self) {
-        if self.reaction.is_some() {
-            return;
-        }
-        self.pet.wake_up();
-        self.sync_animation();
-        self.reaction = Some(Playback::new(self.sprites.react.len(), REACTION_FRAME));
-        self.window.request_redraw();
-    }
-
     /// Restarts the animation when the pet switched to another activity.
     fn sync_animation(&mut self) {
         let activity = self.pet.activity();
         if activity != self.animated {
             self.animated = activity;
-            self.animation = Self::animation_for(self.profile, &self.sprites, activity);
+            self.animation = Self::animation_for(&self.sprites, activity);
         }
     }
 
-    fn animation_for(profile: &CatProfile, sprites: &CatSprites, activity: Activity) -> Animation {
-        Animation::new(
-            sprites.frames(activity).len(),
-            profile.frame_duration(activity),
-        )
+    fn animation_for(sprites: &CatSprites, activity: Activity) -> Animation {
+        Animation::new(sprites.frames(activity).len(), frame_duration(activity))
     }
 
     fn redraw(&mut self) {
-        let frame = match (&self.carry, &self.reaction) {
-            (Some(carry), _) => &self.sprites.react[carry.current_frame()],
-            (None, Some(reaction)) => &self.sprites.react[reaction.current_frame()],
-            (None, None) => &self.sprites.frames(self.animated)[self.animation.current_frame()],
+        let frame = match &self.carry {
+            Some(carry) => &self.sprites.carry[carry.current_frame()],
+            None => &self.sprites.frames(self.animated)[self.animation.current_frame()],
         };
-        let flip = !self.pet.facing_right();
 
         let side = NonZeroU32::new(SPRITE_SIZE).expect("SPRITE_SIZE must be non-zero");
         self.surface
@@ -269,7 +235,7 @@ impl PetWindow {
             .surface
             .buffer_mut()
             .expect("failed to get the pixel buffer");
-        render::draw_frame(&mut buffer, SPRITE_SIZE as usize, frame, flip);
+        buffer.copy_from_slice(frame);
         buffer.present().expect("failed to present the frame");
     }
 }

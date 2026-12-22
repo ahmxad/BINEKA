@@ -8,12 +8,10 @@ use crate::sim::Activity;
 
 /// The sprite sheets of one cat, as embedded PNG files.
 struct Sheets {
-    /// `None` for a cat that never walks.
-    walk: Option<&'static [u8]>,
     idle: &'static [u8],
     sit: &'static [u8],
     sleep: &'static [u8],
-    react: &'static [u8],
+    carry: &'static [u8],
     /// `None` for a cat that never plays.
     play: Option<&'static [u8]>,
     /// `None` for a cat that never stretches.
@@ -21,29 +19,26 @@ struct Sheets {
 }
 
 macro_rules! sheets {
-    ($id:literal, $walk:expr, $play:expr, $stretch:expr) => {
+    ($id:literal, $play:expr, $stretch:expr) => {
         Sheets {
-            walk: $walk,
             idle: include_bytes!(concat!("../assets/cats/", $id, "_idle.png")),
             sit: include_bytes!(concat!("../assets/cats/", $id, "_sit.png")),
             sleep: include_bytes!(concat!("../assets/cats/", $id, "_sleep.png")),
-            react: include_bytes!(concat!("../assets/cats/", $id, "_react.png")),
+            carry: include_bytes!(concat!("../assets/cats/", $id, "_carry.png")),
             play: $play,
             stretch: $stretch,
         }
     };
 }
 
-static MANGO: Sheets = sheets!("mango", None, None, None);
+static MANGO: Sheets = sheets!("mango", None, None);
 static SHADOW: Sheets = sheets!(
     "shadow",
-    None,
     Some(include_bytes!("../assets/cats/shadow_play.png")),
     Some(include_bytes!("../assets/cats/shadow_stretch.png"))
 );
 static SNOW: Sheets = sheets!(
     "snow",
-    None,
     Some(include_bytes!("../assets/cats/snow_play.png")),
     Some(include_bytes!("../assets/cats/snow_stretch.png"))
 );
@@ -55,17 +50,15 @@ pub type Frame = Vec<u32>;
 /// The decoded animations of one cat.
 #[derive(Debug, Clone)]
 pub struct CatSprites {
-    /// Frames of the walk cycle. Empty for a cat that never walks.
-    pub walk: Vec<Frame>,
     /// Frames of standing still.
     pub idle: Vec<Frame>,
     /// Frames of sitting.
     pub sit: Vec<Frame>,
     /// Frames of sleeping.
     pub sleep: Vec<Frame>,
-    /// Frames of the reaction played when the cat is clicked. For a cat that
-    /// can be picked up these are the frames of a [`Carry`](crate::sim::Carry).
-    pub react: Vec<Frame>,
+    /// Frames of being picked up, held and put down, see
+    /// [`Carry`](crate::sim::Carry).
+    pub carry: Vec<Frame>,
     /// Frames of batting with a paw. Empty for a cat that never plays.
     pub play: Vec<Frame>,
     /// Frames of one stretch. Empty for a cat that never stretches.
@@ -84,7 +77,6 @@ impl CatSprites {
     /// ```
     pub fn frames(&self, activity: Activity) -> &[Frame] {
         match activity {
-            Activity::Walk => &self.walk,
             Activity::Idle => &self.idle,
             Activity::Sit => &self.sit,
             Activity::Sleep => &self.sleep,
@@ -112,7 +104,7 @@ impl CatSprites {
 /// let sprites = assets::load_sprites("mango").expect("mango is built in");
 /// let side = SPRITE_SIZE as usize;
 ///
-/// assert!(!sprites.idle.is_empty() && !sprites.react.is_empty());
+/// assert!(!sprites.idle.is_empty() && !sprites.carry.is_empty());
 /// assert!(sprites.idle.iter().all(|frame| frame.len() == side * side));
 /// assert!(assets::load_sprites("no-such-cat").is_none());
 /// ```
@@ -126,11 +118,10 @@ pub fn load_sprites(cat_id: &str) -> Option<CatSprites> {
     let size = SPRITE_SIZE as usize;
     let optional = |sheet: Option<&[u8]>| sheet.map_or_else(Vec::new, |s| decode_strip(s, size));
     Some(CatSprites {
-        walk: optional(sheets.walk),
         idle: decode_strip(sheets.idle, size),
         sit: decode_strip(sheets.sit, size),
         sleep: decode_strip(sheets.sleep, size),
-        react: decode_strip(sheets.react, size),
+        carry: decode_strip(sheets.carry, size),
         play: optional(sheets.play),
         stretch: optional(sheets.stretch),
     })
@@ -178,7 +169,7 @@ fn premultiply(r: u8, g: u8, b: u8, a: u8) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cats::{catalog, Reaction};
+    use crate::cats::catalog;
     use crate::config::STRETCH_FRAMES;
     use crate::sim::Carry;
     use proptest::prelude::*;
@@ -195,21 +186,11 @@ mod tests {
                     assert_eq!(frames, 0, "{} {activity:?}", cat.id);
                 }
             }
-            assert!(sprites.react.len() >= 4, "{}", cat.id);
+            assert_eq!(sprites.carry.len(), Carry::FRAMES, "{}", cat.id);
             for animation in Activity::ALL.map(|a| sprites.frames(a)) {
                 for frame in animation {
                     assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
                 }
-            }
-        }
-    }
-
-    #[test]
-    fn cats_that_can_be_picked_up_have_a_full_carry_strip() {
-        for cat in catalog() {
-            if cat.reaction == Reaction::PickUp {
-                let sprites = load_sprites(cat.id).unwrap();
-                assert_eq!(sprites.react.len(), Carry::FRAMES, "{}", cat.id);
             }
         }
     }
@@ -227,7 +208,6 @@ mod tests {
     #[test]
     fn frames_returns_the_animation_of_the_activity() {
         let sprites = load_sprites("shadow").unwrap();
-        assert_eq!(sprites.frames(Activity::Walk), &sprites.walk[..]);
         assert_eq!(sprites.frames(Activity::Idle), &sprites.idle[..]);
         assert_eq!(sprites.frames(Activity::Sit), &sprites.sit[..]);
         assert_eq!(sprites.frames(Activity::Sleep), &sprites.sleep[..]);

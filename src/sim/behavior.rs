@@ -55,8 +55,6 @@ impl DurationRange {
 /// How long each activity lasts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timings {
-    /// Duration of a walk.
-    pub walk: DurationRange,
     /// Duration of standing around.
     pub idle: DurationRange,
     /// Duration of sitting.
@@ -72,7 +70,6 @@ pub struct Timings {
 impl Timings {
     /// The durations used by the application.
     pub const STANDARD: Timings = Timings {
-        walk: DurationRange::new(Duration::from_secs(6), Duration::from_secs(16)),
         idle: DurationRange::new(Duration::from_secs(2), Duration::from_secs(6)),
         sit: DurationRange::new(Duration::from_secs(5), Duration::from_secs(14)),
         sleep: DurationRange::new(Duration::from_secs(20), Duration::from_secs(60)),
@@ -84,7 +81,6 @@ impl Timings {
     /// The range for one activity.
     pub const fn range(&self, activity: Activity) -> DurationRange {
         match activity {
-            Activity::Walk => self.walk,
             Activity::Idle => self.idle,
             Activity::Sit => self.sit,
             Activity::Sleep => self.sleep,
@@ -96,7 +92,7 @@ impl Timings {
 
 /// Decides what the cat does and for how long.
 ///
-/// The cat starts walking, or standing if it never walks. When an activity runs out, the next one is chosen
+/// The cat starts standing. When an activity runs out, the next one is chosen
 /// at random among [`Activity::successors`], weighted by the cat's
 /// [`Personality`]. The randomness comes from an [`Rng`] that the caller
 /// passes in, so the whole sequence is reproducible.
@@ -108,9 +104,9 @@ impl Timings {
 /// use bineka::sim::{Activity, Behavior, Personality, Rng};
 ///
 /// let mut rng = Rng::new(1);
-/// let personality = Personality { walk: 5, idle: 2, sit: 3, sleep: 1, play: 0, stretch: 0 };
+/// let personality = Personality { idle: 2, sit: 3, sleep: 1, play: 0, stretch: 0 };
 /// let mut behavior = Behavior::new(personality, &mut rng);
-/// assert_eq!(behavior.activity(), Activity::Walk);
+/// assert_eq!(behavior.activity(), Activity::Idle);
 ///
 /// // After a long time something else has happened.
 /// behavior.advance(Duration::from_secs(60), &mut rng);
@@ -132,14 +128,9 @@ impl Behavior {
 
     /// Creates a behavior with custom timings.
     pub fn with_timings(personality: Personality, timings: Timings, rng: &mut Rng) -> Self {
-        let activity = if personality.walk > 0 {
-            Activity::Walk
-        } else {
-            Activity::Idle
-        };
         Self {
-            activity,
-            remaining: timings.range(activity).sample(rng),
+            activity: Activity::Idle,
+            remaining: timings.idle.sample(rng),
             personality,
             timings,
         }
@@ -169,17 +160,6 @@ impl Behavior {
         self.remaining -= left;
 
         self.activity != before
-    }
-
-    /// Wakes the cat up if it is asleep: it sits up. Returns `true` if the
-    /// activity changed.
-    pub fn wake_up(&mut self, rng: &mut Rng) -> bool {
-        if self.activity == Activity::Sleep {
-            self.switch_to(Activity::Sit, rng);
-            true
-        } else {
-            false
-        }
     }
 
     /// Makes the cat sit, whatever it was doing.
@@ -224,7 +204,6 @@ mod tests {
     use crate::sim::Rng;
 
     const BALANCED: Personality = Personality {
-        walk: 3,
         idle: 3,
         sit: 3,
         sleep: 3,
@@ -238,24 +217,11 @@ mod tests {
     }
 
     #[test]
-    fn starts_with_a_walk_within_the_walk_timing() {
+    fn starts_standing_within_the_idle_timing() {
         let (b, _) = behavior(BALANCED, 1);
-        assert_eq!(b.activity(), Activity::Walk);
-        let walk = Timings::STANDARD.walk;
-        assert!(b.remaining() >= walk.min() && b.remaining() <= walk.max());
-    }
-
-    #[test]
-    fn a_cat_without_a_walk_weight_never_walks() {
-        let homebody = Personality {
-            walk: 0,
-            ..BALANCED
-        };
-        let (mut b, mut rng) = behavior(homebody, 1);
-        for _ in 0..1_000 {
-            assert_ne!(b.activity(), Activity::Walk);
-            b.advance(b.remaining(), &mut rng);
-        }
+        assert_eq!(b.activity(), Activity::Idle);
+        let idle = Timings::STANDARD.idle;
+        assert!(b.remaining() >= idle.min() && b.remaining() <= idle.max());
     }
 
     #[test]
@@ -263,34 +229,32 @@ mod tests {
         let (mut b, mut rng) = behavior(BALANCED, 1);
         let before = b.remaining();
         assert!(!b.advance(Duration::from_millis(100), &mut rng));
-        assert_eq!(b.activity(), Activity::Walk);
+        assert_eq!(b.activity(), Activity::Idle);
         assert_eq!(b.remaining(), before - Duration::from_millis(100));
     }
 
     #[test]
     fn the_activity_changes_once_the_time_is_up() {
         let (mut b, mut rng) = behavior(BALANCED, 1);
-        let walk_time = b.remaining();
-        assert!(b.advance(walk_time, &mut rng));
-        assert_ne!(b.activity(), Activity::Walk);
-        assert!(Activity::Walk.successors().contains(&b.activity()));
+        let idle_time = b.remaining();
+        assert!(b.advance(idle_time, &mut rng));
+        assert_ne!(b.activity(), Activity::Idle);
+        assert!(Activity::Idle.successors().contains(&b.activity()));
     }
 
     #[test]
-    fn waking_up_turns_sleep_into_sitting_and_ignores_other_activities() {
-        let (mut b, mut rng) = behavior(BALANCED, 1);
-        assert!(!b.wake_up(&mut rng));
-        assert_eq!(b.activity(), Activity::Walk);
-
-        b.activity = Activity::Sleep;
-        assert!(b.wake_up(&mut rng));
-        assert_eq!(b.activity(), Activity::Sit);
+    fn a_cat_can_be_made_to_sit_whatever_it_does() {
+        for activity in Activity::ALL {
+            let (mut b, mut rng) = behavior(BALANCED, 1);
+            b.activity = activity;
+            b.sit_down(&mut rng);
+            assert_eq!(b.activity(), Activity::Sit);
+        }
     }
 
     #[test]
     fn a_cat_that_only_likes_one_option_always_picks_it() {
         let only_sleep = Personality {
-            walk: 0,
             idle: 0,
             sit: 1,
             sleep: 1000,
@@ -311,7 +275,6 @@ mod tests {
     #[test]
     fn all_zero_weights_fall_back_to_a_uniform_choice() {
         let nothing = Personality {
-            walk: 0,
             idle: 0,
             sit: 0,
             sleep: 0,
@@ -347,10 +310,10 @@ mod tests {
         #[test]
         fn any_sequence_of_time_steps_keeps_the_behavior_valid(
             seed in any::<u64>(),
-            weights in (0u16..50, 0u16..50, 0u16..50, 0u16..50),
+            weights in (0u16..50, 0u16..50, 0u16..50, 0u16..50, 0u16..50),
             steps_ms in prop::collection::vec(0u64..400_000, 0..30),
         ) {
-            let personality = Personality { walk: weights.0, idle: weights.1, sit: weights.2, sleep: weights.3, play: 0, stretch: 0 };
+            let personality = Personality { idle: weights.0, sit: weights.1, sleep: weights.2, play: weights.3, stretch: weights.4 };
             let (mut b, mut rng) = behavior(personality, seed);
             for ms in steps_ms {
                 b.advance(Duration::from_millis(ms), &mut rng);
@@ -361,9 +324,9 @@ mod tests {
 
         #[test]
         fn one_small_step_follows_the_successor_graph(
-            seed in any::<u64>(), weights in (0u16..50, 0u16..50, 0u16..50, 0u16..50),
+            seed in any::<u64>(), weights in (0u16..50, 0u16..50, 0u16..50, 0u16..50, 0u16..50),
         ) {
-            let personality = Personality { walk: weights.0, idle: weights.1, sit: weights.2, sleep: weights.3, play: 0, stretch: 0 };
+            let personality = Personality { idle: weights.0, sit: weights.1, sleep: weights.2, play: weights.3, stretch: weights.4 };
             let (mut b, mut rng) = behavior(personality, seed);
             for _ in 0..200 {
                 let before = b.activity();

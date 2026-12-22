@@ -7,34 +7,21 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use bineka::assets;
-use bineka::config::{FLOOR_MARGIN, PICKER_SIZE, SPRITE_SIZE, TICK, WALK_FRAME, WALK_SPEED};
-use bineka::render::draw_frame;
-use bineka::sim::{Animation, Behavior, Cat, Personality, Pet, Rect, Rng};
+use bineka::config::{FLOOR_MARGIN, IDLE_FRAME, PICKER_SIZE, SPRITE_SIZE, TICK};
+use bineka::sim::{Animation, Behavior, Personality, Pet, Rect, Rng};
 use bineka::ui::Picker;
 use criterion::{criterion_group, criterion_main, Criterion};
-
-const SIDE: usize = SPRITE_SIZE as usize;
-
-fn bench_cat_walk(c: &mut Criterion) {
-    let screen = Rect::new(0.0, 0.0, 1920.0, 1080.0);
-    let mut cat = Cat::new(SPRITE_SIZE as f32, WALK_SPEED);
-
-    c.bench_function("cat_walk_one_tick", |b| {
-        b.iter(|| cat.walk(black_box(TICK.as_secs_f32()), screen, FLOOR_MARGIN))
-    });
-}
 
 fn bench_pet_tick(c: &mut Criterion) {
     let screen = Rect::new(0.0, 0.0, 1920.0, 1080.0);
     let personality = Personality {
-        walk: 5,
         idle: 3,
         sit: 4,
         sleep: 3,
         play: 0,
         stretch: 0,
     };
-    let mut pet = Pet::new(SPRITE_SIZE as f32, WALK_SPEED, personality, Rng::new(1));
+    let mut pet = Pet::new(SPRITE_SIZE as f32, personality, Rng::new(1));
 
     c.bench_function("pet_tick_one_tick", |b| {
         b.iter(|| pet.tick(black_box(TICK), screen, FLOOR_MARGIN))
@@ -43,7 +30,6 @@ fn bench_pet_tick(c: &mut Criterion) {
 
 fn bench_behavior_advance(c: &mut Criterion) {
     let personality = Personality {
-        walk: 5,
         idle: 3,
         sit: 4,
         sleep: 3,
@@ -60,22 +46,10 @@ fn bench_behavior_advance(c: &mut Criterion) {
 }
 
 fn bench_animation_advance(c: &mut Criterion) {
-    let mut animation = Animation::new(4, WALK_FRAME);
+    let mut animation = Animation::new(4, IDLE_FRAME);
 
     c.bench_function("animation_advance_one_tick", |b| {
         b.iter(|| animation.advance(black_box(TICK)))
-    });
-}
-
-fn bench_draw_frame(c: &mut Criterion) {
-    let frame = assets::load_sprites("mango").unwrap().idle.remove(0);
-    let mut buffer = vec![0u32; SIDE * SIDE];
-
-    c.bench_function("draw_frame_64x64", |b| {
-        b.iter(|| draw_frame(&mut buffer, SIDE, black_box(&frame), false))
-    });
-    c.bench_function("draw_frame_64x64_flipped", |b| {
-        b.iter(|| draw_frame(&mut buffer, SIDE, black_box(&frame), true))
     });
 }
 
@@ -106,6 +80,6 @@ criterion_group! {
     config = Criterion::default()
         .warm_up_time(Duration::from_millis(500))
         .measurement_time(Duration::from_secs(2));
-    targets = bench_cat_walk, bench_pet_tick, bench_behavior_advance, bench_animation_advance, bench_draw_frame, bench_decode_sprites, bench_picker
+    targets = bench_pet_tick, bench_behavior_advance, bench_animation_advance, bench_decode_sprites, bench_picker
 }
 criterion_main!(benches);

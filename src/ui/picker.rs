@@ -45,12 +45,8 @@ impl Picker {
             .iter()
             .map(|cat| load_sprites(cat.id).expect("every catalog cat has sprites"))
             .collect();
-        let preview_frames: Vec<usize> = catalog()
-            .iter()
-            .zip(&sprites)
-            .map(|(cat, sprites)| sprites.frames(cat.preview_activity()).len())
-            .collect();
-        let react_frames: Vec<usize> = sprites.iter().map(|cat| cat.react.len()).collect();
+        let preview_frames: Vec<usize> = sprites.iter().map(|cat| cat.idle.len()).collect();
+        let react_frames: Vec<usize> = sprites.iter().map(|cat| cat.carry.len()).collect();
         Self {
             state: PickerState::new(
                 catalog(),
@@ -125,8 +121,7 @@ mod tests {
             picker.paint(&mut pixels);
         }
         for (index, sprites) in picker.sprites.iter().enumerate() {
-            let preview = sprites.frames(catalog()[index].preview_activity());
-            assert!(picker.state().preview_frame(index) < preview.len());
+            assert!(picker.state().preview_frame(index) < sprites.idle.len());
         }
     }
 
