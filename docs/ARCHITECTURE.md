@@ -16,10 +16,9 @@
 │         (Pet, Behavior, Animation)  │◄───────│ app            routes     │
 │ cats    the cats, as plain data     │        │                events     │
 │ assets  embedded PNG -> pixels      │        │ pet_window     the cat    │
-│ render  frame -> pixel buffer       │        │ picker_window  selection  │
-│ ui      selection window logic      │        │ platform       OS details │
-│ config  constants                   │        └───────────────────────────┘
-└─────────────────────────────────────┘
+│ ui      selection window logic      │        │ picker_window  selection  │
+│ config  constants                   │        │ platform       OS details │
+└─────────────────────────────────────┘        └───────────────────────────┘
 ```
 
 - The **library** has no dependency on windowing code. Everything in it runs
@@ -33,7 +32,7 @@
 
 | Window | Purpose | Pixels |
 |--------|---------|--------|
-| Pet window (`pet_window.rs`) | Small transparent window the chosen cat walks in. Moved across the screen every tick. | Premultiplied `0xAARRGGBB` |
+| Pet window (`pet_window.rs`) | Small transparent window the chosen cat lives in. Moved when the user carries the cat. | Premultiplied `0xAARRGGBB` |
 | Selection window (`picker_window.rs`) | Opaque window to pick a cat. Created once, shown and hidden on demand. | Opaque `0x00RRGGBB` |
 
 Flow:
@@ -55,12 +54,13 @@ A cat is made of a body and a mind, kept apart on purpose:
 
 | Type | Responsibility |
 |------|----------------|
-| `Cat` | The **body**: position, facing, how to walk and how to stand. Knows nothing about *when*. |
+| `Cat` | The **body**: where the cat is. Knows nothing about what it does. |
 | `Behavior` | The **mind**: which `Activity` is going on and for how long. Knows nothing about positions. |
 | `Personality` | Data: one weight per activity. Shapes the choices of a `Behavior`. |
-| `Activity` | `Walk`, `Idle`, `Sit`, `Sleep`, and which activity may follow which. |
+| `Activity` | `Idle`, `Sit`, `Sleep`, `Play`, `Stretch`, and which activity may follow which. |
 | `Pet` | A `Cat` plus a `Behavior` plus an `Rng`. This is what the window talks to. |
-| `Animation`, `Playback` | Frame timing: a looping animation and a one-shot one (click reactions). |
+| `Animation`, `Playback` | Frame timing: a looping animation and a one-shot one. |
+| `Carry` | The frames of a cat that is picked up, held and put down. |
 | `Rng` | A small seedable random generator (xorshift64*), so no `rand` dependency. |
 
 How a decision is made: when the current activity runs out, `Behavior` looks at
@@ -71,15 +71,21 @@ passed in, so a run with a fixed seed is reproducible; the application seeds
 it from the operating system, tests use fixed seeds.
 
 ```
-Walk  -> Idle | Sit
-Idle  -> Walk | Sit
-Sit   -> Walk | Idle | Sleep
-Sleep -> Sit  | Idle
+Idle    -> Sit  | Play | Stretch
+Sit     -> Idle | Sleep | Play
+Sleep   -> Sit  | Idle | Stretch
+Play    -> Idle | Sit
+Stretch -> Idle | Sit
 ```
 
 Rules that follow from the graph, all covered by tests: a cat never repeats an
-activity, falls asleep only after sitting, and never wakes up straight into a
-walk. Clicking a sleeping cat wakes it up into sitting.
+activity and falls asleep only after sitting. A cat never does an activity whose
+weight is zero, and needs no sprites for it.
+
+A cat follows the cursor while the left button is held, stays where it is put
+down (`Cat::place`) and sits there. The window is moved by the program itself,
+because a drag run by the window manager does not report when the button is
+released.
 
 ## The selection window (`ui`)
 
@@ -103,16 +109,16 @@ and hit tests are covered by property tests.
 
 ## Cats are data
 
-A cat is a `CatProfile` in `cats.rs` (name, description, speed, walk animation
-speed, personality, click reaction) plus five sprite sheets in `assets/cats/`.
-The engine is the same for every cat; adding a cat means adding one entry and
-five PNG files.
+A cat is a `CatProfile` in `cats.rs` (name, description, personality) plus one
+sprite sheet per activity it does and one for being carried, in `assets/cats/`
+(see [SPRITES.md](SPRITES.md)). The engine is the same for every cat; adding a
+cat means adding one entry and its PNG files.
 A later step moves the profiles out of Rust code into data files.
 
 ## Rules
 
 - `sim` must never import winit, softbuffer or anything OS related.
-- `render`, `assets` and `ui` must not know about windows.
+- `assets` and `ui` must not know about windows.
 - Constants live in `config.rs` or `ui/theme.rs`; no magic numbers elsewhere.
 - Public items are documented (`#![warn(missing_docs)]`) and have doc examples
   where an example helps.
@@ -121,12 +127,13 @@ A later step moves the profiles out of Rust code into data files.
 
 - The pet window is only as large as the sprite (64x64) and is moved across
   the screen. A full-screen overlay would cost far more memory and CPU.
-- A tick runs every 16 ms while the cat walks and every 80 ms otherwise.
+- A tick runs every 16 ms while the cat is carried or the selection window is
+  open, and every 80 ms otherwise.
   Between ticks the event loop sleeps (`ControlFlow::WaitUntil`). The tick rate
   does not drop further while the cat sleeps; only the redraws do (a sleeping
   cat redraws about twice a second).
 - Windows are redrawn only when something visible changed (animation frame,
-  walking direction, highlighted button).
+  highlighted button).
 - Sprites are decoded into premultiplied `0xAARRGGBB` buffers when needed:
   16 KB per 64x64 frame, so a few hundred KB per cat.
 - Rendering is done on the CPU with softbuffer. No GPU context, no webview.
@@ -140,7 +147,7 @@ A later step moves the profiles out of Rust code into data files.
 ### Linux and Wayland
 
 A native Wayland client cannot choose the position of its own window, so the
-cat could not walk. The app therefore forces the X11 backend
+cat could not be carried or put on the floor. The app therefore forces the X11 backend
 (`EventLoopBuilderExtX11::with_x11`). On a Wayland session this runs through
 XWayland, where window positioning works.
 
@@ -154,7 +161,8 @@ Compiled in CI. The selection window writes opaque pixels with a zero high
 byte, which is what softbuffer 0.4 documents. The pet window needs per-pixel
 alpha, which softbuffer 0.4 does not document for these platforms. If it does
 not work there, a small platform specific fix goes into `platform.rs` and
-`pet_window.rs`.
+`pet_window.rs`. The files in `src/platform/` are an earlier attempt at that;
+nothing compiles them at the moment.
 
 ### Tray icon
 
@@ -169,12 +177,11 @@ Cargo feature).
 
 | Layer | Tests |
 |-------|-------|
-| `sim` | Unit tests for edge cases, property tests for invariants (the pet never leaves the walk area whatever it does, every activity change follows the allowed graph, animation frame matches elapsed time, random numbers stay in range) |
-| `cats` | Catalog invariants (unique ids, positive speeds, cats really differ), speed class is monotonic |
+| `sim` | Unit tests for edge cases, property tests for invariants (the pet never leaves the screen, every activity change follows the allowed graph, animation frame matches elapsed time, random numbers stay in range) |
+| `cats` | Catalog invariants (unique ids, personalities match the descriptions) |
 | `assets` | Unit tests for decoding, every cat has complete sprites, premultiplied-alpha invariant |
-| `render` | Unit tests, property test that mirroring twice restores the frame |
 | `ui` | Canvas clipping and blending, text measuring, layout without overlaps, state machine properties (at most one open card), painting checks |
-| Whole engine | Integration tests in `tests/`: an hour in the life of every cat (stays on the floor, personalities show in how long each cat sleeps and walks, natural order of activities, reproducible with a seed), a user working through the selection window, the sprite pipeline |
+| Whole engine | Integration tests in `tests/`: an hour in the life of every cat (stays on the floor, personalities show in how long each cat sleeps, natural order of activities, reproducible with a seed), a user working through the selection window, the sprite pipeline |
 | Hot paths | Criterion benchmarks in `benches/` |
 | Documentation | Doc tests on public items |
 
