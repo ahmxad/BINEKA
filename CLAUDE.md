@@ -3,7 +3,7 @@
 2D desktop pet cat in Rust. Targets Linux, Windows, macOS. Architecture: see docs/ARCHITECTURE.md.
 
 ## Hard constraints
-- RAM is the top priority: ~7 MB with a cat running, +~3 MB with the picker open; users dislike >100 MB.
+- RAM is the top priority: ~12 MB with a cat running or with the picker open; users dislike >100 MB.
   Any change to runtime behaviour or dependencies: measure before/after with
   `ps -o rss=,comm= -p (pgrep -x bineka)` and report it.
 - Settled decisions (explain why before revisiting): winit 0.30 + softbuffer 0.4, CPU rendering,
@@ -17,16 +17,17 @@
   (no `VAR=$(...)`, no heredocs). Prefer system packages from the Fedora repos (dnf).
 
 ## Art
-- Sprites: assets/cats/<id>_<state>.png, horizontal strips of 64x64 frames, cat facing right.
-- Cut AI sheets (flat magenta background) with
-  `tools/process_sprite_sheet.py OUT_DIR SHEET[:FRAMES] ...`; run all states of one cat in one run.
+- Format, frame counts and how to cut a sheet: docs/SPRITES.md.
+- The user makes the art; never generate any unless asked. The original sheets and the scripts that cut
+  them are in `.scratch/art/` (gitignored), not in the project root.
 - Never overwrite files in assets/cats/ without asking: the art is hand-curated.
 
 ## Known issues (none scheduled)
 1. Cat window shows in the taskbar. 2. 80 ms tick keeps running while the cat sleeps.
-3. Picker is not HiDPI aware. 4. Windows/macOS transparency needs a real-machine test.
-5. Ideas: cats as data files,
-remember chosen cat, drag with gravity.
+3. Picker is not HiDPI aware. 4. Windows/macOS transparency and dragging need a real-machine test.
+5. src/platform/{layered,x11,buffered}.rs are not compiled since 15a80de; re-wire or delete is undecided.
+6. A 4th cat would overflow the picker. 7. Ideas: cats as data files, remember chosen cat,
+   drag with gravity.
 
 ## Working agreement
 1. Plan first (plan mode for anything non-trivial): goal, files touched, files not touched,
