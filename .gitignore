@@ -16,3 +16,6 @@ Thumbs.db
 *.log
 *.orig
 .scratch/
+
+# Personal handoff notes
+/summary.txt
