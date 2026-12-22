@@ -1,6 +1,8 @@
 //! Entry point of the bineka desktop cat application.
 
 #![forbid(unsafe_code)]
+// Without this, Windows opens a console window next to the cat.
+#![windows_subsystem = "windows"]
 
 mod app;
 mod pet_window;

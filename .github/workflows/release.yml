@@ -1,0 +1,129 @@
+# Builds the downloads for every platform. Started by hand, it only keeps them
+# as artifacts of the run. Started by a version tag, it also puts them into a
+# draft release, which stays private until it is published on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (x86_64)
+    # Not `latest`: the program needs at least the glibc of the build machine.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          mkdir bineka
+          cp target/release/bineka README.md LICENSE assets/fonts/LICENSE-Liberation.txt bineka/
+          tar -czf bineka-linux-x86_64.tar.gz bineka
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: bineka-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows 10 and 11 (x86_64)
+    runs-on: windows-latest
+    env:
+      # No separate Visual C++ runtime needed.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Package
+        run: >
+          Compress-Archive -DestinationPath bineka-windows-x86_64.zip -Path
+          target/x86_64-pc-windows-msvc/release/bineka.exe, README.md, LICENSE,
+          assets/fonts/LICENSE-Liberation.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: bineka-windows-x86_64.zip
+          if-no-files-found: error
+
+  windows7:
+    name: Windows 7 (32-bit)
+    # Not `latest`: newer Visual Studio runtimes no longer support Windows 7.
+    runs-on: windows-2022
+    env:
+      # The normal Windows targets need Windows 10. The Windows 7 one has no
+      # ready-made standard library. Building that is an unstable feature, so the
+      # compiler version is fixed and told to allow it.
+      TOOLCHAIN: 1.100.1
+      RUSTC_BOOTSTRAP: 1
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install $env:TOOLCHAIN --profile minimal --component rust-src
+      - run: >
+          cargo "+$env:TOOLCHAIN" build --release --locked
+          -Z build-std=std,panic_abort --target i686-win7-windows-msvc
+      - name: Package
+        run: >
+          Compress-Archive -DestinationPath bineka-windows7-32bit.zip -Path
+          target/i686-win7-windows-msvc/release/bineka.exe, README.md, LICENSE,
+          assets/fonts/LICENSE-Liberation.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows7
+          path: bineka-windows7-32bit.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Apple silicon and Intel)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - run: cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Package
+        run: |
+          contents=BINEKA.app/Contents
+          mkdir -p $contents/MacOS $contents/Resources
+          lipo -create -output $contents/MacOS/bineka \
+            target/aarch64-apple-darwin/release/bineka \
+            target/x86_64-apple-darwin/release/bineka
+          version=$(cargo pkgid | sed 's/.*[#@]//')
+          sed "s/VERSION/$version/" packaging/macos/Info.plist > $contents/Info.plist
+          plutil -lint $contents/Info.plist
+          cp assets/icons/bineka.icns LICENSE assets/fonts/LICENSE-Liberation.txt $contents/Resources/
+          # Apple silicon refuses to start programs without any signature.
+          codesign --force --sign - BINEKA.app
+          ditto -c -k --keepParent BINEKA.app bineka-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: bineka-macos.zip
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [linux, windows, windows7, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "BINEKA $GITHUB_REF_NAME" bineka-*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
