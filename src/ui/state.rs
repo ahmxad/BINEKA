@@ -26,7 +26,7 @@ pub enum Action {
 
 #[derive(Debug, Clone)]
 struct CardAnimation {
-    walk: Animation,
+    preview: Animation,
     reaction: Option<Playback>,
 }
 
@@ -65,23 +65,23 @@ pub struct PickerState {
 
 impl PickerState {
     /// Creates the state for a window of `width` x `height` pixels showing
-    /// `profiles`. `walk_frames` and `react_frames` hold the number of walk and
-    /// reaction frames of each cat, in the same order as `profiles`.
+    /// `profiles`. `preview_frames` and `react_frames` hold the number of preview
+    /// and reaction frames of each cat, in the same order as `profiles`.
     ///
     /// # Panics
     ///
-    /// Panics if `walk_frames` or `react_frames` does not have one entry per cat.
+    /// Panics if `preview_frames` or `react_frames` does not have one entry per cat.
     pub fn new(
         profiles: &'static [CatProfile],
-        walk_frames: &[usize],
+        preview_frames: &[usize],
         react_frames: &[usize],
         width: f32,
         height: f32,
     ) -> Self {
         assert_eq!(
-            walk_frames.len(),
+            preview_frames.len(),
             profiles.len(),
-            "one walk frame count per cat"
+            "one preview frame count per cat"
         );
         assert_eq!(
             react_frames.len(),
@@ -90,9 +90,9 @@ impl PickerState {
         );
         let cards = profiles
             .iter()
-            .zip(walk_frames)
+            .zip(preview_frames)
             .map(|(profile, &frames)| CardAnimation {
-                walk: Animation::new(frames, profile.walk_frame),
+                preview: Animation::new(frames, profile.frame_duration(profile.preview_activity())),
                 reaction: None,
             })
             .collect();
@@ -127,9 +127,9 @@ impl PickerState {
         Layout::compute(self.width, self.height, self.profiles.len(), self.expanded)
     }
 
-    /// Index of the walk frame to show for a card.
-    pub fn walk_frame(&self, card: usize) -> usize {
-        self.cards[card].walk.current_frame()
+    /// Index of the preview frame to show for a card.
+    pub fn preview_frame(&self, card: usize) -> usize {
+        self.cards[card].preview.current_frame()
     }
 
     /// Index of the reaction frame to show for a card, while it is reacting.
@@ -189,7 +189,7 @@ impl PickerState {
     pub fn tick(&mut self, dt: Duration) -> bool {
         let mut changed = false;
         for card in &mut self.cards {
-            changed |= card.walk.advance(dt);
+            changed |= card.preview.advance(dt);
             if let Some(reaction) = &mut card.reaction {
                 changed |= reaction.advance(dt);
                 if reaction.is_finished() {
@@ -206,6 +206,7 @@ impl PickerState {
 mod tests {
     use super::*;
     use crate::cats::catalog;
+    use crate::config::IDLE_FRAME;
     use proptest::prelude::*;
 
     const W: f32 = 520.0;
@@ -311,11 +312,12 @@ mod tests {
     }
 
     #[test]
-    fn walk_animations_run_at_each_cats_own_speed() {
+    fn preview_animations_run_on_their_own() {
         let mut s = state();
-        s.tick(Duration::from_millis(115));
-        assert_eq!(s.walk_frame(0), 1); // Mango: 64 ms per frame
-        assert_eq!(s.walk_frame(1), 0); // Shadow: 240 ms per frame
+        s.tick(IDLE_FRAME - Duration::from_millis(1));
+        assert_eq!(s.preview_frame(0), 0);
+        s.tick(Duration::from_millis(1));
+        assert_eq!(s.preview_frame(0), 1);
     }
 
     #[test]
@@ -334,9 +336,9 @@ mod tests {
         let mut s = PickerState::new(catalog(), &[8, 4, 2], &[4, 4, 4], W, H);
         for _ in 0..100 {
             s.tick(Duration::from_millis(80));
-            assert!(s.walk_frame(0) < 8);
-            assert!(s.walk_frame(1) < 4);
-            assert!(s.walk_frame(2) < 2);
+            assert!(s.preview_frame(0) < 8);
+            assert!(s.preview_frame(1) < 4);
+            assert!(s.preview_frame(2) < 2);
         }
     }
 
@@ -353,8 +355,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "one walk frame count per cat")]
-    fn rejects_a_wrong_number_of_walk_frame_counts() {
+    #[should_panic(expected = "one preview frame count per cat")]
+    fn rejects_a_wrong_number_of_preview_frame_counts() {
         let _ = PickerState::new(catalog(), &[4, 4], &[4, 4, 4], W, H);
     }
 
@@ -384,7 +386,7 @@ mod tests {
             for ms in steps_ms {
                 s.tick(Duration::from_millis(ms));
                 for card in 0..catalog().len() {
-                    prop_assert!(s.walk_frame(card) < 4);
+                    prop_assert!(s.preview_frame(card) < 4);
                     if let Some(frame) = s.reaction_frame(card) {
                         prop_assert!(frame < 4);
                     }

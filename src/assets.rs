@@ -34,23 +34,18 @@ macro_rules! sheets {
     };
 }
 
-static MANGO: Sheets = sheets!(
-    "mango",
-    Some(include_bytes!("../assets/cats/mango_walk.png")),
-    None,
-    None
-);
+static MANGO: Sheets = sheets!("mango", None, None, None);
 static SHADOW: Sheets = sheets!(
     "shadow",
-    Some(include_bytes!("../assets/cats/shadow_walk.png")),
     None,
-    None
+    Some(include_bytes!("../assets/cats/shadow_play.png")),
+    Some(include_bytes!("../assets/cats/shadow_stretch.png"))
 );
 static SNOW: Sheets = sheets!(
     "snow",
-    Some(include_bytes!("../assets/cats/snow_walk.png")),
     None,
-    None
+    Some(include_bytes!("../assets/cats/snow_play.png")),
+    Some(include_bytes!("../assets/cats/snow_stretch.png"))
 );
 
 /// One sprite frame: `SPRITE_SIZE * SPRITE_SIZE` pixels in premultiplied
@@ -68,7 +63,8 @@ pub struct CatSprites {
     pub sit: Vec<Frame>,
     /// Frames of sleeping.
     pub sleep: Vec<Frame>,
-    /// Frames of the reaction played when the cat is clicked.
+    /// Frames of the reaction played when the cat is clicked. For a cat that
+    /// can be picked up these are the frames of a [`Carry`](crate::sim::Carry).
     pub react: Vec<Frame>,
     /// Frames of batting with a paw. Empty for a cat that never plays.
     pub play: Vec<Frame>,
@@ -182,8 +178,9 @@ fn premultiply(r: u8, g: u8, b: u8, a: u8) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cats::catalog;
+    use crate::cats::{catalog, Reaction};
     use crate::config::STRETCH_FRAMES;
+    use crate::sim::Carry;
     use proptest::prelude::*;
 
     #[test]
@@ -203,6 +200,16 @@ mod tests {
                 for frame in animation {
                     assert_eq!(frame.len(), (SPRITE_SIZE * SPRITE_SIZE) as usize);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn cats_that_can_be_picked_up_have_a_full_carry_strip() {
+        for cat in catalog() {
+            if cat.reaction == Reaction::PickUp {
+                let sprites = load_sprites(cat.id).unwrap();
+                assert_eq!(sprites.react.len(), Carry::FRAMES, "{}", cat.id);
             }
         }
     }

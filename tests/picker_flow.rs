@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use bineka::cats::{catalog, CatProfile};
-use bineka::config::PICKER_SIZE;
+use bineka::cats::catalog;
+use bineka::config::{IDLE_FRAME, PICKER_SIZE};
 use bineka::ui::layout::Layout;
 use bineka::ui::{Action, Picker};
 
@@ -83,19 +83,7 @@ fn hide_and_quit_buttons_work_in_every_state() {
 }
 
 #[test]
-fn each_cat_reacts_in_its_own_way_when_clicked() {
-    let reactions: Vec<_> = catalog()
-        .iter()
-        .map(|cat: &CatProfile| cat.reaction)
-        .collect();
-    assert_eq!(reactions.len(), 3);
-    assert!(
-        reactions[0] != reactions[1]
-            && reactions[1] != reactions[2]
-            && reactions[0] != reactions[2]
-    );
-
-    // And the picture really changes while the reaction plays.
+fn each_cat_reacts_when_clicked() {
     for index in 0..catalog().len() {
         let mut picker = Picker::new(W, H);
         let before = paint(&mut picker);
@@ -121,13 +109,10 @@ fn expanding_a_card_changes_the_picture_and_collapsing_restores_it() {
 }
 
 #[test]
-fn an_idle_window_keeps_animating_the_walking_cats() {
+fn an_idle_window_keeps_animating_the_cats() {
     let mut picker = Picker::new(W, H);
     let first = paint(&mut picker);
-    assert!(
-        picker.tick(Duration::from_millis(120)),
-        "the fast cat has a new frame"
-    );
+    assert!(picker.tick(IDLE_FRAME), "an idle cat has a new frame");
     assert_ne!(first, paint(&mut picker));
 }
 

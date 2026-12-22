@@ -17,21 +17,18 @@ const FAST_FROM: f32 = 90.0;
 /// How a cat reacts when it is clicked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reaction {
-    /// Jumps up and down with excitement.
-    Hop,
+    /// Lets the user carry it around while the mouse button is held.
+    PickUp,
     /// Puffs up its fur, annoyed.
     Puff,
-    /// Purrs, with hearts floating up.
-    Purr,
 }
 
 impl Reaction {
     /// A short human readable description, shown in the selection window.
     pub const fn description(self) -> &'static str {
         match self {
-            Reaction::Hop => "Hops with joy",
+            Reaction::PickUp => "Can be carried",
             Reaction::Puff => "Puffs up, annoyed",
-            Reaction::Purr => "Purrs with hearts",
         }
     }
 }
@@ -88,10 +85,10 @@ pub struct CatProfile {
     pub tagline: &'static str,
     /// Longer description, pre-split into short lines for the selection window.
     pub description: &'static [&'static str],
-    /// Walking speed in pixels per second.
+    /// Walking speed in pixels per second, zero if the cat never walks.
     pub speed: f32,
     /// How long one frame of the walk animation is shown. Fast cats animate
-    /// faster.
+    /// faster. Zero if the cat never walks.
     pub walk_frame: Duration,
     /// What the cat likes to do: how often it walks, sits or sleeps.
     pub personality: Personality,
@@ -100,6 +97,20 @@ pub struct CatProfile {
 }
 
 impl CatProfile {
+    /// Whether this cat ever walks.
+    pub fn walks(&self) -> bool {
+        self.personality.walk > 0
+    }
+
+    /// The activity shown in the selection window.
+    pub fn preview_activity(&self) -> Activity {
+        if self.walks() {
+            Activity::Walk
+        } else {
+            Activity::Idle
+        }
+    }
+
     /// The speed category of this cat.
     pub fn speed_class(&self) -> SpeedClass {
         SpeedClass::from_speed(self.speed)
@@ -111,9 +122,8 @@ impl CatProfile {
     /// use bineka::cats;
     /// use bineka::sim::Activity;
     ///
-    /// let mango = cats::find("mango").unwrap();
-    /// assert_eq!(mango.frame_duration(Activity::Walk), mango.walk_frame);
-    /// assert!(mango.frame_duration(Activity::Sleep) > mango.frame_duration(Activity::Walk));
+    /// let shadow = cats::find("shadow").unwrap();
+    /// assert!(shadow.frame_duration(Activity::Sleep) > shadow.frame_duration(Activity::Play));
     /// ```
     pub fn frame_duration(&self, activity: Activity) -> Duration {
         match activity {
@@ -132,53 +142,53 @@ pub static CATALOG: [CatProfile; 3] = [
     CatProfile {
         id: "mango",
         name: "Mango",
-        tagline: "Fast and playful",
-        description: &["Never sits still and always", "has somewhere to be."],
-        speed: 110.0,
-        walk_frame: Duration::from_millis(64),
+        tagline: "Loves to be carried",
+        description: &["Pick it up and put it down", "wherever you like."],
+        speed: 0.0,
+        walk_frame: Duration::ZERO,
         personality: Personality {
-            walk: 10,
-            idle: 3,
-            sit: 2,
+            walk: 0,
+            idle: 8,
+            sit: 3,
             sleep: 1,
             play: 0,
             stretch: 0,
         },
-        reaction: Reaction::Hop,
+        reaction: Reaction::PickUp,
     },
     CatProfile {
         id: "shadow",
         name: "Shadow",
         tagline: "Calm and lazy",
         description: &["Takes life slowly and hates", "being startled."],
-        speed: 30.0,
-        walk_frame: Duration::from_millis(240),
+        speed: 0.0,
+        walk_frame: Duration::ZERO,
         personality: Personality {
-            walk: 2,
+            walk: 0,
             idle: 2,
             sit: 5,
             sleep: 8,
-            play: 0,
-            stretch: 0,
+            play: 1,
+            stretch: 1,
         },
-        reaction: Reaction::Puff,
+        reaction: Reaction::PickUp,
     },
     CatProfile {
         id: "snow",
         name: "Snow",
         tagline: "Gentle and affectionate",
         description: &["A quiet companion who", "loves attention."],
-        speed: 65.0,
-        walk_frame: Duration::from_millis(160),
+        speed: 0.0,
+        walk_frame: Duration::ZERO,
         personality: Personality {
-            walk: 5,
-            idle: 3,
+            walk: 0,
+            idle: 5,
             sit: 4,
-            sleep: 3,
-            play: 0,
-            stretch: 0,
+            sleep: 4,
+            play: 3,
+            stretch: 1,
         },
-        reaction: Reaction::Purr,
+        reaction: Reaction::PickUp,
     },
 ];
 
@@ -222,36 +232,26 @@ mod tests {
     }
 
     #[test]
-    fn speeds_and_frame_times_are_positive() {
+    fn exactly_the_walking_cats_have_a_speed_and_a_walk_frame_time() {
         for cat in &CATALOG {
-            assert!(cat.speed > 0.0);
-            assert!(!cat.walk_frame.is_zero());
+            assert_eq!(cat.speed > 0.0, cat.walks(), "{}", cat.id);
+            assert_eq!(!cat.walk_frame.is_zero(), cat.walks(), "{}", cat.id);
         }
     }
 
     #[test]
     fn no_walk_frame_is_shorter_than_the_walk_tick() {
-        for cat in &CATALOG {
+        for cat in CATALOG.iter().filter(|cat| cat.walks()) {
             assert!(cat.walk_frame >= crate::config::WALK_TICK, "{}", cat.id);
         }
     }
 
     #[test]
-    fn the_cats_really_differ_in_speed_and_reaction() {
-        let mango = find("mango").unwrap();
-        let shadow = find("shadow").unwrap();
-        let snow = find("snow").unwrap();
-
-        assert_eq!(mango.speed_class(), SpeedClass::Fast);
-        assert_eq!(shadow.speed_class(), SpeedClass::Slow);
-        assert_eq!(snow.speed_class(), SpeedClass::Medium);
-
-        assert_ne!(mango.reaction, shadow.reaction);
-        assert_ne!(shadow.reaction, snow.reaction);
-        assert_ne!(mango.reaction, snow.reaction);
-
-        // Faster cats animate their legs faster.
-        assert!(mango.walk_frame < snow.walk_frame && snow.walk_frame < shadow.walk_frame);
+    fn every_cat_can_be_carried_and_none_walks() {
+        for cat in &CATALOG {
+            assert_eq!(cat.reaction, Reaction::PickUp, "{}", cat.id);
+            assert!(!cat.walks(), "{}", cat.id);
+        }
     }
 
     #[test]
@@ -262,11 +262,10 @@ mod tests {
         let shadow = find("shadow").unwrap().personality;
         let snow = find("snow").unwrap().personality;
 
-        assert_eq!(mango.tendency(Activity::Walk), Tendency::Often);
         assert_eq!(mango.tendency(Activity::Sleep), Tendency::Rarely);
         assert_eq!(shadow.tendency(Activity::Sleep), Tendency::Often);
         assert_eq!(shadow.tendency(Activity::Walk), Tendency::Rarely);
-        assert_eq!(snow.tendency(Activity::Walk), Tendency::Sometimes);
+        assert_eq!(snow.tendency(Activity::Walk), Tendency::Rarely);
         assert_eq!(snow.tendency(Activity::Sleep), Tendency::Sometimes);
     }
 
@@ -281,7 +280,9 @@ mod tests {
     fn every_activity_has_a_positive_frame_duration() {
         for cat in &CATALOG {
             for activity in Activity::ALL {
-                assert!(!cat.frame_duration(activity).is_zero());
+                if activity != Activity::Walk || cat.walks() {
+                    assert!(!cat.frame_duration(activity).is_zero());
+                }
             }
         }
     }

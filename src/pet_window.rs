@@ -5,10 +5,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use bineka::assets::{self, CatSprites};
-use bineka::cats::CatProfile;
+use bineka::cats::{CatProfile, Reaction};
 use bineka::config::{FLOOR_MARGIN, REACTION_FRAME, SPRITE_SIZE, TICK, WALK_TICK};
 use bineka::render;
-use bineka::sim::{Activity, Animation, Interval, Pet, Playback, Rect, Rng};
+use bineka::sim::{Activity, Animation, Carry, Interval, Pet, Playback, Rect, Rng};
 use softbuffer::{Context, Surface};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -40,6 +40,11 @@ pub struct PetWindow {
     animated: Activity,
     animation: Animation,
     reaction: Option<Playback>,
+    /// Set while the cat is carried and until it has landed.
+    carry: Option<Carry>,
+    /// Where in the window the user holds the cat.
+    grip: Option<PhysicalPosition<f64>>,
+    cursor: PhysicalPosition<f64>,
 }
 
 impl PetWindow {
@@ -73,6 +78,9 @@ impl PetWindow {
             animated,
             animation,
             reaction: None,
+            carry: None,
+            grip: None,
+            cursor: PhysicalPosition::default(),
         }
     }
 
@@ -89,13 +97,30 @@ impl PetWindow {
                 self.redraw();
                 None
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = *position;
+                self.follow_cursor();
+                None
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.put_down();
+                None
+            }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button,
                 ..
             } => match button {
                 MouseButton::Left => {
-                    self.poke();
+                    if self.profile.reaction == Reaction::PickUp {
+                        self.pick_up();
+                    } else {
+                        self.poke();
+                    }
                     None
                 }
                 MouseButton::Right => Some(PetEvent::OpenPicker),
@@ -106,9 +131,10 @@ impl PetWindow {
     }
 
     /// How long the application may wait before the next tick: short while
-    /// the cat walks, longer otherwise.
+    /// the cat walks, reacts or is carried, longer otherwise.
     pub fn tick_interval(&self) -> Duration {
-        if self.reaction.is_none() && self.pet.activity() == Activity::Walk {
+        if self.reaction.is_some() || self.carry.is_some() || self.pet.activity() == Activity::Walk
+        {
             WALK_TICK
         } else {
             TICK
@@ -120,7 +146,13 @@ impl PetWindow {
         self.refresh_area(dt);
         let mut redraw = false;
 
-        if let Some(reaction) = &mut self.reaction {
+        if let Some(carry) = &mut self.carry {
+            redraw |= carry.advance(dt);
+            if carry.is_finished() {
+                self.carry = None;
+                redraw = true;
+            }
+        } else if let Some(reaction) = &mut self.reaction {
             // The cat stands still while it reacts.
             redraw |= reaction.advance(dt);
             if reaction.is_finished() {
@@ -130,10 +162,7 @@ impl PetWindow {
         } else {
             let update = self.pet.tick(dt, self.area, FLOOR_MARGIN);
             if update.moved {
-                self.window.set_outer_position(PhysicalPosition::new(
-                    self.pet.x() as i32,
-                    self.pet.y() as i32,
-                ));
+                self.move_window();
             }
             self.sync_animation();
             redraw |= update.redraw | self.animation.advance(dt);
@@ -152,6 +181,51 @@ impl PetWindow {
             self.area = platform::screen_area(&self.window);
         }
     }
+
+    fn move_window(&self) {
+        self.window.set_outer_position(PhysicalPosition::new(
+            self.pet.x() as i32,
+            self.pet.y() as i32,
+        ));
+    }
+
+    /// The user pressed the mouse button on a cat that can be carried.
+    fn pick_up(&mut self) {
+        self.pet.pick_up();
+        self.sync_animation();
+        self.grip = Some(self.cursor);
+        self.carry = Some(Carry::new());
+        self.window.request_redraw();
+    }
+
+    /// Keeps the gripped spot of the cat under the cursor.
+    fn follow_cursor(&mut self) {
+        // Ask for the position: `Moved` events arrive after the cursor events
+        // that already count from the new position.
+        if let (Some(grip), Ok(origin)) = (self.grip, self.window.outer_position()) {
+            self.pet.place(
+                (f64::from(origin.x) + self.cursor.x - grip.x) as f32,
+                (f64::from(origin.y) + self.cursor.y - grip.y) as f32,
+            );
+            self.move_window();
+        }
+    }
+
+    /// The user let go: the cat stays where it is, but never off screen.
+    fn put_down(&mut self) {
+        if self.grip.take().is_none() {
+            return;
+        }
+        if let Some(carry) = &mut self.carry {
+            carry.put_down();
+        }
+        self.area = platform::screen_area(&self.window);
+        if self.pet.tick(Duration::ZERO, self.area, FLOOR_MARGIN).moved {
+            self.move_window();
+        }
+        self.window.request_redraw();
+    }
+
     /// The user clicked the cat: it wakes up if it was asleep, and reacts.
     fn poke(&mut self) {
         if self.reaction.is_some() {
@@ -180,9 +254,10 @@ impl PetWindow {
     }
 
     fn redraw(&mut self) {
-        let frame = match &self.reaction {
-            Some(reaction) => &self.sprites.react[reaction.current_frame()],
-            None => &self.sprites.frames(self.animated)[self.animation.current_frame()],
+        let frame = match (&self.carry, &self.reaction) {
+            (Some(carry), _) => &self.sprites.react[carry.current_frame()],
+            (None, Some(reaction)) => &self.sprites.react[reaction.current_frame()],
+            (None, None) => &self.sprites.frames(self.animated)[self.animation.current_frame()],
         };
         let flip = !self.pet.facing_right();
 

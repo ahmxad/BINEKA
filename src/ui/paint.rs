@@ -105,10 +105,10 @@ fn paint_card(
     let body = if view.hovered { CARD_HOVER } else { CARD };
     canvas.fill_rounded_rect(inner, RADIUS - border_width, body);
 
-    // The cat: its reaction while reacting, otherwise its walk cycle.
+    // The cat: its reaction while reacting, otherwise its preview.
     let frame = match state.reaction_frame(view.index) {
         Some(frame) => &view.sprites.react[frame],
-        None => &view.sprites.walk[state.walk_frame(view.index)],
+        None => &view.sprites.frames(profile.preview_activity())[state.preview_frame(view.index)],
     };
     canvas.blit_over(
         card.sprite.x as i32,
@@ -145,17 +145,28 @@ fn paint_card(
         canvas.fill_rect(divider, CARD_BORDER);
 
         let x = info.x + PADDING + 4.0;
-        let speed = format!("Speed: {}", profile.speed_class().label());
-        text.draw(canvas, x, info.y + 14.0, &speed, TextStyle::bold(16), TEXT);
+        let naps = profile.personality.tendency(Activity::Sleep).label();
+        let (heading, habits) = if profile.walks() {
+            let walks = profile.personality.tendency(Activity::Walk).label();
+            (
+                format!("Speed: {}", profile.speed_class().label()),
+                format!("Walks: {walks}   Naps: {naps}"),
+            )
+        } else {
+            ("Stays put".to_string(), format!("Naps: {naps}"))
+        };
+        text.draw(
+            canvas,
+            x,
+            info.y + 14.0,
+            &heading,
+            TextStyle::bold(16),
+            TEXT,
+        );
         for (i, line) in profile.description.iter().enumerate() {
             let y = info.y + 38.0 + 20.0 * i as f32;
             text.draw(canvas, x, y, line, TextStyle::regular(15), TEXT);
         }
-        let habits = format!(
-            "Walks: {}   Naps: {}",
-            profile.personality.tendency(Activity::Walk).label(),
-            profile.personality.tendency(Activity::Sleep).label(),
-        );
         text.draw(
             canvas,
             x,
@@ -265,13 +276,13 @@ mod tests {
     }
 
     #[test]
-    fn the_reaction_frames_look_different_from_the_walk_frames() {
+    fn the_reaction_frames_look_different_from_the_preview() {
         let mut state = fresh();
-        let walking = render(&state);
+        let preview = render(&state);
         let s = state.layout().cards[0].sprite;
         state.on_click(s.x + 3.0, s.y + 3.0);
         state.tick(std::time::Duration::from_millis(250));
         let reacting = render(&state);
-        assert_ne!(walking, reacting);
+        assert_ne!(preview, reacting);
     }
 }

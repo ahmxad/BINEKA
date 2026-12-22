@@ -60,7 +60,7 @@ fn every_cat_does_every_activity_during_an_hour() {
 }
 
 #[test]
-fn the_lazy_cat_sleeps_the_most_and_the_playful_cat_the_least() {
+fn the_lazy_cat_sleeps_the_most_and_the_carried_cat_the_least() {
     let mango = share(
         &time_budget(cats::find("mango").unwrap(), 7),
         Activity::Sleep,
@@ -77,24 +77,6 @@ fn the_lazy_cat_sleeps_the_most_and_the_playful_cat_the_least() {
     assert!(
         shadow > snow && snow > mango,
         "sleep shares: {shadow:.2} {snow:.2} {mango:.2}"
-    );
-}
-
-#[test]
-fn the_playful_cat_walks_the_most_and_the_lazy_cat_the_least() {
-    let mango = share(
-        &time_budget(cats::find("mango").unwrap(), 7),
-        Activity::Walk,
-    );
-    let snow = share(&time_budget(cats::find("snow").unwrap(), 7), Activity::Walk);
-    let shadow = share(
-        &time_budget(cats::find("shadow").unwrap(), 7),
-        Activity::Walk,
-    );
-
-    assert!(
-        mango > snow && snow > shadow,
-        "walk shares: {mango:.2} {snow:.2} {shadow:.2}"
     );
 }
 
@@ -135,15 +117,13 @@ fn activities_follow_the_natural_order() {
 }
 
 #[test]
-fn a_pet_only_moves_while_it_is_walking() {
-    let mut pet = pet_for(cats::find("snow").unwrap(), 9);
-    for _ in 0..HOUR_IN_TICKS {
-        let x = pet.x();
-        let update = pet.tick(TICK, SCREEN, FLOOR_MARGIN);
-        if update.moved {
-            assert_eq!(pet.activity(), Activity::Walk);
-        } else if pet.activity() != Activity::Walk {
-            assert_eq!(pet.x(), x);
+fn the_cats_never_move_on_their_own() {
+    for profile in catalog() {
+        let mut pet = pet_for(profile, 9);
+        pet.tick(TICK, SCREEN, FLOOR_MARGIN); // puts the cat on the floor
+        for _ in 0..HOUR_IN_TICKS {
+            let update = pet.tick(TICK, SCREEN, FLOOR_MARGIN);
+            assert!(!update.moved, "{}", profile.name);
         }
     }
 }
@@ -165,16 +145,11 @@ fn the_same_seed_always_gives_the_same_life() {
 }
 
 #[test]
-fn poking_a_sleeping_cat_wakes_it_up_and_other_cats_are_not_affected() {
+fn a_sleeping_cat_can_be_woken_up() {
     let mut sleeper = pet_for(cats::find("shadow").unwrap(), 11);
     while sleeper.activity() != Activity::Sleep {
         sleeper.tick(TICK, SCREEN, FLOOR_MARGIN);
     }
     assert!(sleeper.wake_up());
     assert_eq!(sleeper.activity(), Activity::Sit);
-
-    let mut walker = pet_for(cats::find("mango").unwrap(), 11);
-    assert_eq!(walker.activity(), Activity::Walk);
-    assert!(!walker.wake_up());
-    assert_eq!(walker.activity(), Activity::Walk);
 }
