@@ -3,30 +3,19 @@
 //! Painting only reads the state and writes pixels; it decides nothing.
 
 use super::canvas::Canvas;
-use super::layout::{CardLayout, Target};
+use super::layout::Target;
 use super::state::PickerState;
 use super::text::{TextRenderer, TextStyle};
 use super::theme::{
-    ACCENT, ACCENT_HOVER, ACCENT_TEXT, BACKGROUND, BUTTON, BUTTON_HOVER, CARD, CARD_BORDER,
-    CARD_HOVER, PADDING, RADIUS, TEXT, TEXT_MUTED,
+    ACCENT, ACCENT_HOVER, ACCENT_TEXT, BACKGROUND, BUTTON, BUTTON_HOVER, FLOOR, FLOOR_HEIGHT,
+    MARGIN, OUTLINE, RADIUS, ROOM_WINDOW, ROOM_WINDOW_FRAME, RUG, RUG_BELOW_CAT, RUG_HOVER,
+    RUG_SELECTED, RUG_SIZE, SKIRTING_HEIGHT, SKY, TEXT, TEXT_MUTED, TRIM, WALL,
 };
 use crate::assets::CatSprites;
-use crate::cats::CatProfile;
 use crate::config::SPRITE_SIZE;
 use crate::sim::{Activity, Rect};
 
-const TITLE: &str = "Select your pet cat";
-const SUBTITLE: &str = "Click a cat to meet it";
-
-/// Everything needed to draw one card.
-struct CardView<'a> {
-    profile: &'a CatProfile,
-    layout: &'a CardLayout,
-    sprites: &'a CatSprites,
-    index: usize,
-    expanded: bool,
-    hovered: bool,
-}
+const TITLE: &str = "Pick your cat";
 
 /// Draws the whole window for the given state.
 ///
@@ -46,139 +35,156 @@ pub fn paint(
     let layout = state.layout();
     canvas.fill(BACKGROUND);
 
-    // Title
-    let title = layout.title;
-    text.draw_centered(
-        canvas,
-        Rect::new(title.x, 20.0, title.width, 34.0),
-        TITLE,
-        TextStyle::bold(28),
-        TEXT,
-    );
-    text.draw_centered(
-        canvas,
-        Rect::new(title.x, 56.0, title.width, 20.0),
-        SUBTITLE,
-        TextStyle::regular(15),
-        TEXT_MUTED,
-    );
-
-    // Cards
-    for (index, (profile, card)) in state.profiles().iter().zip(&layout.cards).enumerate() {
-        let view = CardView {
-            profile,
-            layout: card,
-            sprites: &sprites[index],
-            index,
-            expanded: state.expanded() == Some(index),
-            hovered: matches!(state.hover(), Some(Target::Cat(i) | Target::Card(i)) if i == index),
-        };
-        paint_card(canvas, state, &view, text);
+    paint_room(canvas, layout.room, text);
+    for (index, spot) in layout.spots.iter().enumerate() {
+        paint_cat(canvas, state, index, *spot, &sprites[index], text);
     }
+    paint_about(canvas, state, layout.about, text);
 
-    // Footer
-    let hide_hovered = state.hover() == Some(Target::Hide);
-    let quit_hovered = state.hover() == Some(Target::Quit);
-    paint_button(canvas, text, layout.hide, "Hide", hide_hovered, false);
-    paint_button(canvas, text, layout.quit, "Quit", quit_hovered, false);
+    let label = format!("Choose {}", state.profiles()[state.selected()].name);
+    let hovered = |target| state.hover() == Some(target);
+    paint_button(
+        canvas,
+        text,
+        layout.choose,
+        &label,
+        hovered(Target::Choose),
+        true,
+    );
+    paint_button(
+        canvas,
+        text,
+        layout.hide,
+        "Hide",
+        hovered(Target::Hide),
+        false,
+    );
+    paint_button(
+        canvas,
+        text,
+        layout.quit,
+        "Quit",
+        hovered(Target::Quit),
+        false,
+    );
 }
 
-fn paint_card(
+/// The room without the cats.
+fn paint_room(canvas: &mut Canvas<'_>, room: Rect, text: &TextRenderer) {
+    canvas.fill_rect(room, WALL);
+    let floor_y = room.bottom() - FLOOR_HEIGHT;
+    canvas.fill_rect(Rect::new(room.x, floor_y, room.width, FLOOR_HEIGHT), FLOOR);
+    canvas.fill_rect(
+        Rect::new(
+            room.x,
+            floor_y - SKIRTING_HEIGHT,
+            room.width,
+            SKIRTING_HEIGHT,
+        ),
+        TRIM,
+    );
+
+    // A window with four panes
+    let (width, height) = ROOM_WINDOW;
+    let frame = Rect::new(room.right() - MARGIN - width, MARGIN, width, height);
+    canvas.fill_rounded_rect(frame, RADIUS / 2.0, TRIM);
+    let pane_width = (width - 3.0 * ROOM_WINDOW_FRAME) / 2.0;
+    let pane_height = (height - 3.0 * ROOM_WINDOW_FRAME) / 2.0;
+    for (column, row) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+        let pane = Rect::new(
+            frame.x + ROOM_WINDOW_FRAME + column * (pane_width + ROOM_WINDOW_FRAME),
+            frame.y + ROOM_WINDOW_FRAME + row * (pane_height + ROOM_WINDOW_FRAME),
+            pane_width,
+            pane_height,
+        );
+        canvas.fill_rect(pane, SKY);
+    }
+
+    text.draw(canvas, MARGIN, MARGIN, TITLE, TextStyle::bold(26), TEXT);
+}
+
+/// Name, character and habits of the selected cat.
+fn paint_about(canvas: &mut Canvas<'_>, state: &PickerState, area: Rect, text: &TextRenderer) {
+    let profile = &state.profiles()[state.selected()];
+    let name = TextStyle::bold(24);
+    let body = TextStyle::regular(16);
+
+    text.draw(canvas, area.x, area.y, profile.name, name, TEXT);
+    let tagline_x = area.x + text.measure(profile.name, name) + 12.0;
+    text.draw(
+        canvas,
+        tagline_x,
+        area.y + 7.0,
+        profile.tagline,
+        body,
+        TEXT_MUTED,
+    );
+    let description = profile.description.join(" ");
+    text.draw(canvas, area.x, area.y + 38.0, &description, body, TEXT);
+    let naps = profile.personality.tendency(Activity::Sleep).label();
+    text.draw(
+        canvas,
+        area.x,
+        area.y + 64.0,
+        &format!("Naps: {naps}"),
+        body,
+        TEXT_MUTED,
+    );
+}
+
+/// One cat on its rug, with its name below.
+fn paint_cat(
     canvas: &mut Canvas<'_>,
     state: &PickerState,
-    view: &CardView<'_>,
+    index: usize,
+    spot: Rect,
+    sprites: &CatSprites,
     text: &TextRenderer,
 ) {
-    let card = view.layout;
-    let profile = view.profile;
+    let selected = index == state.selected();
+    let hovered = state.hover() == Some(Target::Cat(index));
+    let size = SPRITE_SIZE as f32;
+    let center_x = spot.x + spot.width / 2.0;
 
-    // Border and body
-    let border = if view.expanded { ACCENT } else { CARD_BORDER };
-    let border_width = if view.expanded { 2.0 } else { 1.0 };
-    canvas.fill_rounded_rect(card.outer, RADIUS, border);
-    let inner = Rect::new(
-        card.outer.x + border_width,
-        card.outer.y + border_width,
-        card.outer.width - 2.0 * border_width,
-        card.outer.height - 2.0 * border_width,
+    let (rug_width, rug_height) = RUG_SIZE;
+    let rug = Rect::new(
+        center_x - rug_width / 2.0,
+        spot.y + size + RUG_BELOW_CAT - rug_height,
+        rug_width,
+        rug_height,
     );
-    let body = if view.hovered { CARD_HOVER } else { CARD };
-    canvas.fill_rounded_rect(inner, RADIUS - border_width, body);
+    let fill = match (selected, hovered) {
+        (true, _) => RUG_SELECTED,
+        (false, true) => RUG_HOVER,
+        (false, false) => RUG,
+    };
+    canvas.fill_rounded_rect(rug, rug_height / 2.0, if selected { ACCENT } else { fill });
+    canvas.fill_rounded_rect(shrink(rug, OUTLINE), rug_height / 2.0, fill);
 
-    // The cat: its reaction while reacting, otherwise its preview.
-    let frame = match state.reaction_frame(view.index) {
-        Some(frame) => &view.sprites.carry[frame],
-        None => &view.sprites.idle[state.preview_frame(view.index)],
+    let frame = match state.reaction_frame() {
+        Some(frame) if selected => &sprites.carry[frame],
+        _ => &sprites.idle[state.preview_frame(index)],
     };
     canvas.blit_over(
-        card.sprite.x as i32,
-        card.sprite.y as i32,
+        (center_x - size / 2.0) as i32,
+        spot.y as i32,
         frame,
         SPRITE_SIZE as usize,
         1,
     );
 
-    // Name and one line summary
-    let text_x = card.sprite.right() + 20.0;
-    let name_y = card.header.y + 24.0;
-    let tagline_y = card.header.y + 54.0;
-    text.draw(
-        canvas,
-        text_x,
-        name_y,
-        profile.name,
-        TextStyle::bold(22),
-        TEXT,
+    let label = Rect::new(
+        spot.x,
+        rug.bottom(),
+        spot.width,
+        spot.bottom() - rug.bottom(),
     );
-    text.draw(
-        canvas,
-        text_x,
-        tagline_y,
-        profile.tagline,
-        TextStyle::regular(15),
-        TEXT_MUTED,
-    );
-
-    // Details
-    if let (Some(info), Some(choose)) = (card.info, card.choose) {
-        let divider = Rect::new(info.x + PADDING, info.y, info.width - 2.0 * PADDING, 1.0);
-        canvas.fill_rect(divider, CARD_BORDER);
-
-        let x = info.x + PADDING + 4.0;
-        text.draw(
-            canvas,
-            x,
-            info.y + 14.0,
-            "Stays put",
-            TextStyle::bold(16),
-            TEXT,
-        );
-        for (i, line) in profile.description.iter().enumerate() {
-            let y = info.y + 38.0 + 20.0 * i as f32;
-            text.draw(canvas, x, y, line, TextStyle::regular(15), TEXT);
-        }
-        let naps = profile.personality.tendency(Activity::Sleep).label();
-        text.draw(
-            canvas,
-            x,
-            info.y + 84.0,
-            &format!("Naps: {naps}"),
-            TextStyle::regular(15),
-            TEXT,
-        );
-        text.draw(
-            canvas,
-            x,
-            info.y + 106.0,
-            "When clicked: Can be carried",
-            TextStyle::regular(15),
-            TEXT_MUTED,
-        );
-
-        let label = format!("Choose {}", profile.name);
-        let hovered = state.hover() == Some(Target::Choose(view.index));
-        paint_button(canvas, text, choose, &label, hovered, true);
-    }
+    let style = if selected {
+        TextStyle::bold(16)
+    } else {
+        TextStyle::regular(16)
+    };
+    text.draw_centered(canvas, label, state.profiles()[index].name, style, TEXT);
 }
 
 fn paint_button(
@@ -199,13 +205,22 @@ fn paint_button(
     text.draw_centered(canvas, rect, label, TextStyle::bold(16), color);
 }
 
+/// `rect` made smaller by `by` on every side.
+fn shrink(rect: Rect, by: f32) -> Rect {
+    Rect::new(
+        rect.x + by,
+        rect.y + by,
+        rect.width - 2.0 * by,
+        rect.height - 2.0 * by,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::assets::load_sprites;
     use crate::cats::catalog;
     use crate::config::PICKER_SIZE;
-    use crate::ui::layout::Layout;
 
     const W: usize = PICKER_SIZE.0 as usize;
     const H: usize = PICKER_SIZE.1 as usize;
@@ -226,14 +241,11 @@ mod tests {
     }
 
     #[test]
-    fn the_window_background_and_title_are_drawn() {
+    fn the_room_the_title_and_the_background_are_drawn() {
         let pixels = render(&fresh());
-        assert_eq!(pixels[0], BACKGROUND);
-        let title_rows = 20 * W..60 * W;
-        assert!(
-            pixels[title_rows].iter().any(|&p| p != BACKGROUND),
-            "no title pixels"
-        );
+        assert_eq!(pixels[0], WALL);
+        assert_eq!(pixels[W * H - 1], BACKGROUND);
+        assert!(pixels[24 * W..50 * W].contains(&TEXT), "no title pixels");
     }
 
     #[test]
@@ -243,20 +255,39 @@ mod tests {
     }
 
     #[test]
-    fn expanding_a_card_draws_the_accent_choose_button() {
+    fn only_the_rug_of_the_selected_cat_is_outlined() {
         let mut state = fresh();
+        let spots = state.layout().spots;
+        let outlined = |pixels: &[u32], cat: usize| {
+            let spot = spots[cat];
+            let x = (spot.x + spot.width / 2.0) as usize;
+            (spot.y as usize..spot.bottom() as usize).any(|y| pixels[y * W + x] == ACCENT)
+        };
         let before = render(&state);
-        let s = state.layout().cards[0].sprite;
-        state.on_click(s.x + 3.0, s.y + 3.0);
-        let after = render(&state);
-        assert_ne!(before, after);
+        assert_eq!(
+            [0, 1, 2].map(|cat| outlined(&before, cat)),
+            [true, false, false]
+        );
 
-        let choose = Layout::compute(W as f32, H as f32, 3, Some(0)).cards[0]
-            .choose
-            .unwrap();
-        let (x, y) = (choose.x as usize + 6, choose.y as usize + 6);
-        assert_eq!(after[y * W + x], ACCENT);
-        assert_ne!(before[y * W + x], ACCENT);
+        state.on_click(spots[1].x + 3.0, spots[1].y + 3.0);
+        let after = render(&state);
+        assert_eq!(
+            [0, 1, 2].map(|cat| outlined(&after, cat)),
+            [false, true, false]
+        );
+    }
+
+    #[test]
+    fn the_text_about_every_cat_fits_the_window() {
+        let text = TextRenderer::new();
+        let width = fresh().layout().about.width;
+        for cat in catalog() {
+            let heading = text.measure(cat.name, TextStyle::bold(24))
+                + 12.0
+                + text.measure(cat.tagline, TextStyle::regular(16));
+            let description = text.measure(&cat.description.join(" "), TextStyle::regular(16));
+            assert!(heading <= width && description <= width, "{}", cat.id);
+        }
     }
 
     #[test]
@@ -269,10 +300,9 @@ mod tests {
     fn the_reaction_frames_look_different_from_the_preview() {
         let mut state = fresh();
         let preview = render(&state);
-        let s = state.layout().cards[0].sprite;
-        state.on_click(s.x + 3.0, s.y + 3.0);
+        let cat = state.layout().spots[0];
+        state.on_click(cat.x + 3.0, cat.y + 3.0);
         state.tick(std::time::Duration::from_millis(250));
-        let reacting = render(&state);
-        assert_ne!(preview, reacting);
+        assert_ne!(preview, render(&state));
     }
 }

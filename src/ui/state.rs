@@ -1,4 +1,4 @@
-//! What the user has done in the selection window: which card is open, what
+//! What the user has done in the selection window: which cat is selected, what
 //! the mouse is over, and which animations are playing.
 //!
 //! This is pure logic. It never draws and never touches a window, so every
@@ -24,33 +24,25 @@ pub enum Action {
     Quit,
 }
 
-#[derive(Debug, Clone)]
-struct CardAnimation {
-    preview: Animation,
-    reaction: Option<Playback>,
-}
-
-/// The state of the selection window.
+/// The state of the selection window. One cat is always selected.
 ///
 /// # Examples
 ///
 /// ```
 /// use bineka::cats::catalog;
-/// use bineka::ui::layout::Layout;
 /// use bineka::ui::state::{Action, PickerState};
 ///
-/// let mut state = PickerState::new(catalog(), &[4, 4, 4], &[4, 4, 4], 520.0, 640.0);
-/// assert_eq!(state.expanded(), None);
+/// let mut state = PickerState::new(catalog(), &[4, 4, 4], &[4, 4, 4], 720.0, 410.0);
+/// assert_eq!(state.selected(), 0);
 ///
-/// // Click the first cat: its card opens.
-/// let sprite = Layout::compute(520.0, 640.0, 3, None).cards[0].sprite;
-/// assert_eq!(state.on_click(sprite.x + 4.0, sprite.y + 4.0), Action::None);
-/// assert_eq!(state.expanded(), Some(0));
+/// // Click the second cat, then "Choose".
+/// let layout = state.layout();
+/// let spot = layout.spots[1];
+/// assert_eq!(state.on_click(spot.x + 4.0, spot.y + 4.0), Action::None);
+/// assert_eq!(state.selected(), 1);
 ///
-/// // Click "Choose" inside the open card.
-/// let choose = Layout::compute(520.0, 640.0, 3, Some(0)).cards[0].choose.unwrap();
-/// let action = state.on_click(choose.x + 4.0, choose.y + 4.0);
-/// assert_eq!(action, Action::Choose(&catalog()[0]));
+/// let action = state.on_click(layout.choose.x + 4.0, layout.choose.y + 4.0);
+/// assert_eq!(action, Action::Choose(&catalog()[1]));
 /// ```
 #[derive(Debug, Clone)]
 pub struct PickerState {
@@ -58,9 +50,11 @@ pub struct PickerState {
     react_frames: Vec<usize>,
     width: f32,
     height: f32,
-    expanded: Option<usize>,
+    selected: usize,
     hover: Option<Target>,
-    cards: Vec<CardAnimation>,
+    previews: Vec<Animation>,
+    /// Of the selected cat.
+    reaction: Option<Playback>,
 }
 
 impl PickerState {
@@ -88,21 +82,18 @@ impl PickerState {
             profiles.len(),
             "one reaction frame count per cat"
         );
-        let cards = preview_frames
-            .iter()
-            .map(|&frames| CardAnimation {
-                preview: Animation::new(frames, frame_duration(Activity::Idle)),
-                reaction: None,
-            })
-            .collect();
         Self {
             profiles,
             react_frames: react_frames.to_vec(),
             width,
             height,
-            expanded: None,
+            selected: 0,
             hover: None,
-            cards,
+            previews: preview_frames
+                .iter()
+                .map(|&frames| Animation::new(frames, frame_duration(Activity::Idle)))
+                .collect(),
+            reaction: None,
         }
     }
 
@@ -111,9 +102,9 @@ impl PickerState {
         self.profiles
     }
 
-    /// Index of the open card, if any.
-    pub fn expanded(&self) -> Option<usize> {
-        self.expanded
+    /// Index of the selected cat.
+    pub fn selected(&self) -> usize {
+        self.selected
     }
 
     /// What the mouse is currently over, if anything.
@@ -121,22 +112,19 @@ impl PickerState {
         self.hover
     }
 
-    /// The current layout (it changes when a card opens or closes).
+    /// The layout of the window.
     pub fn layout(&self) -> Layout {
-        Layout::compute(self.width, self.height, self.profiles.len(), self.expanded)
+        Layout::compute(self.width, self.height, self.profiles.len())
     }
 
-    /// Index of the preview frame to show for a card.
-    pub fn preview_frame(&self, card: usize) -> usize {
-        self.cards[card].preview.current_frame()
+    /// Index of the preview frame of a cat.
+    pub fn preview_frame(&self, cat: usize) -> usize {
+        self.previews[cat].current_frame()
     }
 
-    /// Index of the reaction frame to show for a card, while it is reacting.
-    pub fn reaction_frame(&self, card: usize) -> Option<usize> {
-        self.cards[card]
-            .reaction
-            .as_ref()
-            .map(Playback::current_frame)
+    /// Index of the reaction frame of the selected cat, while it is reacting.
+    pub fn reaction_frame(&self) -> Option<usize> {
+        self.reaction.as_ref().map(Playback::current_frame)
     }
 
     /// Whether a click at `(x, y)` would do something.
@@ -155,27 +143,17 @@ impl PickerState {
 
     /// Handles a left click at `(x, y)`.
     ///
-    /// Clicking a cat opens its card and makes it react. Clicking elsewhere on
-    /// a card's header opens or closes the card.
+    /// Clicking a cat selects it and makes it react.
     pub fn on_click(&mut self, x: f32, y: f32) -> Action {
         match self.layout().hit_test(x, y) {
             Some(Target::Cat(index)) => {
-                self.expanded = Some(index);
-                self.cards[index].reaction =
-                    Some(Playback::new(self.react_frames[index], CARRY_FRAME));
+                self.selected = index;
+                self.reaction = Some(Playback::new(self.react_frames[index], CARRY_FRAME));
                 Action::None
             }
-            Some(Target::Card(index)) => {
-                self.expanded = if self.expanded == Some(index) {
-                    None
-                } else {
-                    Some(index)
-                };
-                Action::None
-            }
-            Some(Target::Choose(index)) => {
+            Some(Target::Choose) => {
                 let profiles: &'static [CatProfile] = self.profiles;
-                Action::Choose(&profiles[index])
+                Action::Choose(&profiles[self.selected])
             }
             Some(Target::Hide) => Action::Hide,
             Some(Target::Quit) => Action::Quit,
@@ -187,14 +165,14 @@ impl PickerState {
     /// visible changed and the window needs to be redrawn.
     pub fn tick(&mut self, dt: Duration) -> bool {
         let mut changed = false;
-        for card in &mut self.cards {
-            changed |= card.preview.advance(dt);
-            if let Some(reaction) = &mut card.reaction {
-                changed |= reaction.advance(dt);
-                if reaction.is_finished() {
-                    card.reaction = None;
-                    changed = true;
-                }
+        for preview in &mut self.previews {
+            changed |= preview.advance(dt);
+        }
+        if let Some(reaction) = &mut self.reaction {
+            changed |= reaction.advance(dt);
+            if reaction.is_finished() {
+                self.reaction = None;
+                changed = true;
             }
         }
         changed
@@ -208,83 +186,60 @@ mod tests {
     use crate::config::IDLE_FRAME;
     use proptest::prelude::*;
 
-    const W: f32 = 520.0;
-    const H: f32 = 640.0;
+    const W: f32 = 720.0;
+    const H: f32 = 410.0;
 
     fn state() -> PickerState {
         PickerState::new(catalog(), &[4, 4, 4], &[4, 4, 4], W, H)
     }
 
-    fn click_cat(state: &mut PickerState, card: usize) -> Action {
-        let s = state.layout().cards[card].sprite;
-        state.on_click(s.x + 3.0, s.y + 3.0)
-    }
-
-    fn click_header(state: &mut PickerState, card: usize) -> Action {
-        let h = state.layout().cards[card].header;
-        state.on_click(h.right() - 4.0, h.y + 4.0)
+    fn click_cat(state: &mut PickerState, cat: usize) -> Action {
+        let spot = state.layout().spots[cat];
+        state.on_click(spot.x + 3.0, spot.y + 3.0)
     }
 
     #[test]
-    fn starts_collapsed_and_idle() {
+    fn starts_with_the_first_cat_and_idle() {
         let s = state();
-        assert_eq!(s.expanded(), None);
+        assert_eq!(s.selected(), 0);
         assert_eq!(s.hover(), None);
-        assert_eq!(s.reaction_frame(0), None);
+        assert_eq!(s.reaction_frame(), None);
     }
 
     #[test]
-    fn clicking_a_cat_opens_its_card_and_starts_a_reaction() {
+    fn clicking_a_cat_selects_it_and_starts_a_reaction() {
         let mut s = state();
         assert_eq!(click_cat(&mut s, 1), Action::None);
-        assert_eq!(s.expanded(), Some(1));
-        assert_eq!(s.reaction_frame(1), Some(0));
-        assert_eq!(s.reaction_frame(0), None);
+        assert_eq!(s.selected(), 1);
+        assert_eq!(s.reaction_frame(), Some(0));
     }
 
     #[test]
-    fn clicking_another_cat_moves_the_open_card() {
+    fn clicking_the_selected_cat_restarts_the_reaction_and_keeps_the_selection() {
         let mut s = state();
-        click_cat(&mut s, 0);
         click_cat(&mut s, 2);
-        assert_eq!(s.expanded(), Some(2));
-    }
-
-    #[test]
-    fn clicking_a_header_toggles_the_card_without_a_reaction() {
-        let mut s = state();
-        click_header(&mut s, 0);
-        assert_eq!(s.expanded(), Some(0));
-        assert_eq!(s.reaction_frame(0), None);
-        click_header(&mut s, 0);
-        assert_eq!(s.expanded(), None);
-    }
-
-    #[test]
-    fn clicking_the_cat_again_restarts_the_reaction_and_keeps_the_card_open() {
-        let mut s = state();
-        click_cat(&mut s, 0);
         s.tick(Duration::from_millis(200));
-        let progressed = s.reaction_frame(0).unwrap();
-        assert!(progressed > 0);
-        click_cat(&mut s, 0);
-        assert_eq!(s.expanded(), Some(0));
-        assert_eq!(s.reaction_frame(0), Some(0));
+        assert!(s.reaction_frame().unwrap() > 0);
+        assert_eq!(click_cat(&mut s, 2), Action::None);
+        assert_eq!(s.selected(), 2);
+        assert_eq!(s.reaction_frame(), Some(0));
     }
 
     #[test]
-    fn choose_returns_the_cat_of_the_open_card() {
+    fn choose_returns_the_selected_cat() {
         let mut s = state();
-        click_cat(&mut s, 2);
-        let choose = s.layout().cards[2].choose.unwrap();
-        assert_eq!(
-            s.on_click(choose.x + 2.0, choose.y + 2.0),
-            Action::Choose(&catalog()[2])
-        );
+        let choose = s.layout().choose;
+        for cat in [0, 2] {
+            click_cat(&mut s, cat);
+            assert_eq!(
+                s.on_click(choose.x + 2.0, choose.y + 2.0),
+                Action::Choose(&catalog()[cat])
+            );
+        }
     }
 
     #[test]
-    fn footer_buttons_return_their_actions() {
+    fn secondary_buttons_return_their_actions() {
         let mut s = state();
         let layout = s.layout();
         assert_eq!(
@@ -306,12 +261,11 @@ mod tests {
         for _ in 0..10 {
             s.tick(Duration::from_millis(100));
         }
-        assert_eq!(s.reaction_frame(0), None);
-        assert_eq!(s.expanded(), Some(0)); // the card stays open
+        assert_eq!(s.reaction_frame(), None);
     }
 
     #[test]
-    fn preview_animations_run_on_their_own() {
+    fn the_previews_run_on_their_own() {
         let mut s = state();
         s.tick(IDLE_FRAME - Duration::from_millis(1));
         assert_eq!(s.preview_frame(0), 0);
@@ -322,31 +276,20 @@ mod tests {
     #[test]
     fn hover_changes_are_reported_once() {
         let mut s = state();
-        let sprite = s.layout().cards[0].sprite;
-        assert!(s.on_move(sprite.x + 2.0, sprite.y + 2.0));
-        assert!(!s.on_move(sprite.x + 3.0, sprite.y + 3.0));
+        let spot = s.layout().spots[0];
+        assert!(s.on_move(spot.x + 2.0, spot.y + 2.0));
+        assert!(!s.on_move(spot.x + 3.0, spot.y + 3.0));
         assert_eq!(s.hover(), Some(Target::Cat(0)));
         assert!(s.on_move(1.0, 1.0));
         assert_eq!(s.hover(), None);
     }
 
     #[test]
-    fn each_card_wraps_at_its_own_frame_count() {
-        let mut s = PickerState::new(catalog(), &[8, 4, 2], &[4, 4, 4], W, H);
-        for _ in 0..100 {
-            s.tick(Duration::from_millis(80));
-            assert!(s.preview_frame(0) < 8);
-            assert!(s.preview_frame(1) < 4);
-            assert!(s.preview_frame(2) < 2);
-        }
-    }
-
-    #[test]
-    fn each_card_reacts_with_its_own_frame_count() {
+    fn each_cat_reacts_with_its_own_frame_count() {
         let mut s = PickerState::new(catalog(), &[4, 4, 4], &[6, 2, 4], W, H);
         click_cat(&mut s, 1);
         let mut seen = 0;
-        while let Some(frame) = s.reaction_frame(1) {
+        while let Some(frame) = s.reaction_frame() {
             seen = seen.max(frame + 1);
             s.tick(CARRY_FRAME);
         }
@@ -361,34 +304,21 @@ mod tests {
 
     proptest! {
         #[test]
-        fn at_most_one_card_is_open_and_it_is_always_a_real_card(
-            clicks in prop::collection::vec((0.0f32..520.0, 0.0f32..640.0), 0..60),
+        fn frames_always_belong_to_their_cat(
+            steps in prop::collection::vec(
+                (0.0f32..W, 0.0f32..H, 0u64..3_000), 0..60),
         ) {
-            let mut s = state();
-            for (x, y) in clicks {
+            let (preview, react) = ([8, 4, 2], [6, 2, 4]);
+            let mut s = PickerState::new(catalog(), &preview, &react, W, H);
+            for (x, y, ms) in steps {
                 s.on_click(x, y);
-                if let Some(open) = s.expanded() {
-                    prop_assert!(open < catalog().len());
-                    prop_assert!(s.layout().cards[open].info.is_some());
-                }
-                let open_cards = s.layout().cards.iter().filter(|c| c.info.is_some()).count();
-                prop_assert!(open_cards <= 1);
-            }
-        }
-
-        #[test]
-        fn ticking_never_breaks_the_animations(
-            steps_ms in prop::collection::vec(0u64..3_000, 0..30),
-        ) {
-            let mut s = state();
-            click_cat(&mut s, 1);
-            for ms in steps_ms {
                 s.tick(Duration::from_millis(ms));
-                for card in 0..catalog().len() {
-                    prop_assert!(s.preview_frame(card) < 4);
-                    if let Some(frame) = s.reaction_frame(card) {
-                        prop_assert!(frame < 4);
-                    }
+                prop_assert!(s.selected() < catalog().len());
+                for (cat, &frames) in preview.iter().enumerate() {
+                    prop_assert!(s.preview_frame(cat) < frames);
+                }
+                if let Some(frame) = s.reaction_frame() {
+                    prop_assert!(frame < react[s.selected()]);
                 }
             }
         }

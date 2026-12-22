@@ -33,7 +33,7 @@ pub const SLEEP_FRAME: Duration = Duration::from_millis(600);
 pub const FALLBACK_SCREEN: (f32, f32) = (1280.0, 720.0);
 
 /// Size `(width, height)` in pixels of the cat selection window.
-pub const PICKER_SIZE: (u32, u32) = (520, 640);
+pub const PICKER_SIZE: (u32, u32) = (720, 410);
 
 /// How long one frame of picking up or putting down a cat stays on screen.
 pub const CARRY_FRAME: Duration = Duration::from_millis(110);

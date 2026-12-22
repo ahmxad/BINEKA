@@ -41,20 +41,17 @@ fn main() {
     let (width, height) = PICKER_SIZE;
 
     let mut picker = Picker::new(width, height);
-    save(&mut picker, "1_collapsed.png");
+    save(&mut picker, "1_mango.png");
 
-    let sprite = picker.state().layout().cards[0].sprite;
-    picker.on_click(sprite.x + 4.0, sprite.y + 4.0);
+    let spots = picker.state().layout().spots;
+    picker.on_click(spots[1].x + 4.0, spots[1].y + 4.0);
+    picker.on_cursor_moved(spots[2].x + 4.0, spots[2].y + 4.0);
     picker.tick(Duration::from_millis(250));
-    picker.on_cursor_moved(1.0, 1.0);
-    save(&mut picker, "2_mango_open.png");
+    save(&mut picker, "2_shadow_reacting.png");
 
-    let sprite = picker.state().layout().cards[2].sprite;
-    picker.on_click(sprite.x + 4.0, sprite.y + 4.0);
-    picker.tick(Duration::from_millis(250));
-    let choose = picker.state().layout().cards[2]
-        .choose
-        .expect("card is open");
+    picker.on_click(spots[2].x + 4.0, spots[2].y + 4.0);
+    picker.tick(Duration::from_secs(5));
+    let choose = picker.state().layout().choose;
     picker.on_cursor_moved(choose.x + 6.0, choose.y + 6.0);
-    save(&mut picker, "3_snow_open_hover.png");
+    save(&mut picker, "3_snow_choose_hover.png");
 }

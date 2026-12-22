@@ -20,13 +20,13 @@ use crate::cats::catalog;
 /// ```
 /// use bineka::ui::{Action, Picker};
 ///
-/// let mut picker = Picker::new(520, 640);
+/// let mut picker = Picker::new(720, 410);
 ///
 /// // Paint into any pixel buffer of the right size.
-/// let mut pixels = vec![0u32; 520 * 640];
+/// let mut pixels = vec![0u32; 720 * 410];
 /// picker.paint(&mut pixels);
 ///
-/// // A click on the empty top-left corner does nothing.
+/// // A click on the wall of the room does nothing.
 /// assert_eq!(picker.on_click(2.0, 2.0), Action::None);
 /// ```
 #[derive(Debug)]
@@ -105,30 +105,30 @@ mod tests {
 
     #[test]
     fn a_new_picker_paints_and_reports_no_pending_redraw_for_zero_time() {
-        let mut picker = Picker::new(520, 640);
-        let mut pixels = vec![0u32; 520 * 640];
+        let mut picker = Picker::new(720, 410);
+        let mut pixels = vec![0u32; 720 * 410];
         picker.paint(&mut pixels);
         assert!(pixels.iter().any(|&p| p != 0));
         assert!(!picker.tick(Duration::ZERO));
     }
 
     #[test]
-    fn every_card_plays_its_own_cats_preview() {
-        let mut picker = Picker::new(520, 640);
-        let mut pixels = vec![0u32; 520 * 640];
+    fn every_cat_plays_its_own_frames() {
+        let mut picker = Picker::new(720, 410);
+        let mut pixels = vec![0u32; 720 * 410];
         for _ in 0..200 {
             picker.tick(Duration::from_millis(80));
             picker.paint(&mut pixels);
-        }
-        for (index, sprites) in picker.sprites.iter().enumerate() {
-            assert!(picker.state().preview_frame(index) < sprites.idle.len());
+            for (index, sprites) in picker.sprites.iter().enumerate() {
+                assert!(picker.state().preview_frame(index) < sprites.idle.len());
+            }
         }
     }
 
     #[test]
     #[should_panic(expected = "does not match")]
     fn painting_into_a_wrong_sized_buffer_is_rejected() {
-        let mut picker = Picker::new(520, 640);
+        let mut picker = Picker::new(720, 410);
         picker.paint(&mut [0u32; 10]);
     }
 }

@@ -99,12 +99,12 @@ that decisions and drawing never mix:
 | `canvas` | Drawing primitives: rectangles, rounded rectangles, sprite blending | `sim::Rect` |
 | `text` | Measuring and drawing text (embedded Liberation Sans) | `canvas` |
 | `layout` | Where every element is; what a click hits | `theme` |
-| `state` | What the user did: open card, hover, running animations; returns an `Action` | `layout`, `cats`, `sim` |
+| `state` | What the user did: selected cat, hover, running animations; returns an `Action` | `layout`, `cats`, `sim` |
 | `paint` | Draws a state into a canvas | all of the above |
 | `picker` | One small facade for the binary: clicks, mouse moves, time, paint | all of the above |
 
 `state` is pure logic, so every behaviour can be tested by feeding it clicks.
-`layout` is a pure function of the window size and the open card, so overlaps
+`layout` is a pure function of the window size and the number of cats, so overlaps
 and hit tests are covered by property tests.
 
 ## Cats are data
@@ -180,7 +180,7 @@ Cargo feature).
 | `sim` | Unit tests for edge cases, property tests for invariants (the pet never leaves the screen, every activity change follows the allowed graph, animation frame matches elapsed time, random numbers stay in range) |
 | `cats` | Catalog invariants (unique ids, personalities match the descriptions) |
 | `assets` | Unit tests for decoding, every cat has complete sprites, premultiplied-alpha invariant |
-| `ui` | Canvas clipping and blending, text measuring, layout without overlaps, state machine properties (at most one open card), painting checks |
+| `ui` | Canvas clipping and blending, text measuring, layout without overlaps, state machine properties (frames always belong to their cat), painting checks |
 | Whole engine | Integration tests in `tests/`: an hour in the life of every cat (stays on the floor, personalities show in how long each cat sleeps, natural order of activities, reproducible with a seed), a user working through the selection window, the sprite pipeline |
 | Hot paths | Criterion benchmarks in `benches/` |
 | Documentation | Doc tests on public items |
