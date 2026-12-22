@@ -2,11 +2,12 @@
 //!
 //! Anything that differs between Linux, Windows and macOS belongs here.
 
+use bineka::assets;
 use bineka::config::{FALLBACK_SCREEN, PICKER_SIZE, SPRITE_SIZE};
 use bineka::sim::Rect;
 use winit::dpi::PhysicalSize;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Window, WindowAttributes, WindowLevel};
+use winit::window::{Icon, Window, WindowAttributes, WindowLevel};
 
 /// Creates the event loop.
 ///
@@ -36,10 +37,16 @@ pub fn random_seed() -> u64 {
     RandomState::new().build_hasher().finish()
 }
 
+/// The icon shown for a window in the taskbar. macOS ignores it.
+fn window_icon() -> Icon {
+    Icon::from_rgba(assets::app_icon(), SPRITE_SIZE, SPRITE_SIZE).expect("the icon is square RGBA")
+}
+
 /// Creates the small, transparent, borderless, always-on-top cat window.
 pub fn create_pet_window(event_loop: &ActiveEventLoop) -> Window {
     let attributes = WindowAttributes::default()
         .with_title("bineka")
+        .with_window_icon(Some(window_icon()))
         .with_inner_size(PhysicalSize::new(SPRITE_SIZE, SPRITE_SIZE))
         .with_resizable(false)
         .with_decorations(false)
@@ -55,6 +62,7 @@ pub fn create_pet_window(event_loop: &ActiveEventLoop) -> Window {
 pub fn create_picker_window(event_loop: &ActiveEventLoop) -> Window {
     let attributes = WindowAttributes::default()
         .with_title("BINEKA - Select your pet cat")
+        .with_window_icon(Some(window_icon()))
         .with_inner_size(PhysicalSize::new(PICKER_SIZE.0, PICKER_SIZE.1))
         .with_resizable(false);
 

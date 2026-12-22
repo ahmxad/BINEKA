@@ -127,7 +127,19 @@ pub fn load_sprites(cat_id: &str) -> Option<CatSprites> {
     })
 }
 
-fn decode_strip(bytes: &[u8], frame_size: usize) -> Vec<Frame> {
+/// The application icon, the orange cat, as `SPRITE_SIZE * SPRITE_SIZE`
+/// straight-alpha RGBA pixels.
+pub fn app_icon() -> Vec<u8> {
+    let side = SPRITE_SIZE as usize;
+    let (raw, width, _) = decode_png(MANGO.idle);
+    raw.chunks_exact(width * 4)
+        .flat_map(|row| &row[..side * 4])
+        .copied()
+        .collect()
+}
+
+/// Decodes a PNG to straight-alpha RGBA bytes, its width and its height.
+fn decode_png(bytes: &[u8]) -> (Vec<u8>, usize, usize) {
     let mut decoder = png::Decoder::new(bytes);
     decoder.set_transformations(png::Transformations::EXPAND);
     let mut reader = decoder.read_info().expect("invalid PNG header");
@@ -137,7 +149,11 @@ fn decode_strip(bytes: &[u8], frame_size: usize) -> Vec<Frame> {
     assert_eq!(info.color_type, png::ColorType::Rgba, "PNG must be RGBA");
     assert_eq!(info.bit_depth, png::BitDepth::Eight, "PNG must be 8-bit");
 
-    let (width, height) = (info.width as usize, info.height as usize);
+    (raw, info.width as usize, info.height as usize)
+}
+
+fn decode_strip(bytes: &[u8], frame_size: usize) -> Vec<Frame> {
+    let (raw, width, height) = decode_png(bytes);
     assert_eq!(height, frame_size, "sheet height must equal the frame size");
     assert_eq!(
         width % frame_size,
@@ -224,6 +240,17 @@ mod tests {
         let frame = &load_sprites("mango").unwrap().idle[0];
         assert!(frame.iter().any(|p| p >> 24 == 0));
         assert!(frame.iter().any(|p| p >> 24 == 0xFF));
+    }
+
+    #[test]
+    fn the_icon_is_the_first_frame_of_the_orange_cat() {
+        let icon: Frame = app_icon()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| premultiply(p[0], p[1], p[2], p[3]))
+            .collect();
+        assert_eq!(icon, load_sprites("mango").unwrap().idle[0]);
     }
 
     #[test]
